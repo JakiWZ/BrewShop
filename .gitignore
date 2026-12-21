@@ -1,0 +1,7 @@
+target/
+.DS_Store
+*.dmg
+Report/
+# personal work notes
+/CHECKPOINT.md
+/docs/development-log.md

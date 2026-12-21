@@ -1,0 +1,43 @@
+name: Release
+
+# Pushing a tag like v0.2.0 builds a universal (Apple Silicon + Intel) BrewShop.dmg and publishes it as a GitHub
+# release. The app is ad-hoc signed, not notarized: the README explains how to open it the first time.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The tag must match the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, Cargo.toml $version" >&2; exit 1; }
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - name: Universal binary
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          lipo -create -output brewshop-universal target/aarch64-apple-darwin/release/brewshop target/x86_64-apple-darwin/release/brewshop
+          lipo -archs brewshop-universal
+      - name: App bundle
+        run: BREWSHOP_BIN=brewshop-universal BREWSHOP_BUNDLE_ONLY=dist ./install.sh
+      - name: DMG and checksum
+        run: |
+          ln -s /Applications dist/Applications
+          hdiutil create -volname BrewShop -srcfolder dist -ov -format UDZO "BrewShop-$GITHUB_REF_NAME.dmg"
+          hdiutil verify "BrewShop-$GITHUB_REF_NAME.dmg"
+          shasum -a 256 "BrewShop-$GITHUB_REF_NAME.dmg" > "BrewShop-$GITHUB_REF_NAME.dmg.sha256"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "BrewShop-$GITHUB_REF_NAME.dmg" "BrewShop-$GITHUB_REF_NAME.dmg.sha256" --title "BrewShop $GITHUB_REF_NAME" --generate-notes
