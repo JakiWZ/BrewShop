@@ -1,5 +1,6 @@
 target/
 .DS_Store
+.env
 *.dmg
 Report/
 # personal work notes
