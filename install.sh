@@ -126,8 +126,10 @@ cat > "$STAGE/agent.plist" <<PLIST
 </dict></plist>
 PLIST
 
-# 2. ad-hoc signature (ties notifications to the bundle); any failure stops the install
-codesign --force --deep -s - "$NEW"
+# 2. signature (ties notifications to the bundle); any failure stops the install. macOS ties Full Disk Access to it:
+# ad-hoc (`-`) changes at every build, a certificate from `security find-identity -v -p codesigning` keeps the grant
+SIGN_ID="${BREWSHOP_SIGN_ID:-$(git config --get brewshop.signid || true)}"
+codesign --force --deep -s "${SIGN_ID:--}" "$NEW"
 codesign --verify --deep --strict "$NEW"
 plutil -lint "$NEW/Contents/Info.plist" "$STAGE/agent.plist" >/dev/null
 test -x "$NEW/Contents/MacOS/brewshop"

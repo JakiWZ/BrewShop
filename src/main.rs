@@ -575,7 +575,7 @@ mod tests {
                 ),
                 (
                     "codesign",
-                    "case \"$1\" in\n--force) [ \"$MODE\" = fail_sign ] && exit 1; printf SIG >> \"$5/Contents/MacOS/brewshop\"; exit 0;;\n--verify) case \"$*\" in *BrewShop-backup-*) [ \"$MODE\" = fail_backup ] && exit 1;; esac; exit 0;;\nesac\n",
+                    "case \"$1\" in\n--force) printf %s \"$4\" > \"$STATE_DIR/signid\"; [ \"$MODE\" = fail_sign ] && exit 1; printf SIG >> \"$5/Contents/MacOS/brewshop\"; exit 0;;\n--verify) case \"$*\" in *BrewShop-backup-*) [ \"$MODE\" = fail_backup ] && exit 1;; esac; exit 0;;\nesac\n",
                 ),
                 (
                     "launchctl",
@@ -597,6 +597,11 @@ mod tests {
                 .env("PATH", format!("{}:/usr/bin:/bin:/usr/sbin:/sbin", self.root.join("bin").display()))
                 .env("MODE", mode)
                 .env("STATE_DIR", self.root.join("state"))
+                // the signing identity must come from the sandbox only, not from this clone (a git hook sets GIT_DIR)
+                .env_remove("BREWSHOP_SIGN_ID")
+                .env_remove("GIT_DIR")
+                .env_remove("GIT_CONFIG_GLOBAL")
+                .env_remove("XDG_CONFIG_HOME")
                 // never the real /Applications: every sandbox command gets its own
                 .env("BREWSHOP_APPS_DIR", self.home("Applications"));
             c
@@ -699,6 +704,28 @@ mod tests {
         assert_eq!(Sandbox::tree(&sb.home(&format!("{}/BrewShop.app", b[0]))), old, "backup is the old app, byte for byte");
         assert_eq!(std::fs::read(sb.home(&format!("{}/{LABEL}.plist", b[0]))).unwrap(), b"OLDPLIST");
         assert_eq!(sb.entries("Applications"), ["BrewShop.app"], "no staging or .old left");
+    }
+
+    /// macOS ties Full Disk Access to the signature: ad-hoc changes at every build, a certificate does not.
+    #[test]
+    fn install_signs_with_the_configured_identity_and_ad_hoc_without_one() {
+        let sb = Sandbox::new("signid");
+        let used = |env: Option<&str>| {
+            let mut c = sb.cmd("ok", "sh");
+            // bundle only: signs the same way, without two installs colliding on the backup name
+            c.env("BREWSHOP_BUNDLE_ONLY", sb.root.join("dist"));
+            if let Some(v) = env {
+                c.env("BREWSHOP_SIGN_ID", v);
+            }
+            let out = c.arg("install.sh").output().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            std::fs::read_to_string(sb.root.join("state/signid")).unwrap()
+        };
+        assert_eq!(used(None), "-");
+        assert_eq!(used(Some("")), "-");
+        std::fs::write(sb.home(".gitconfig"), "[brewshop]\n\tsignid = My Cert (ABC)\n").unwrap();
+        assert_eq!(used(None), "My Cert (ABC)");
+        assert_eq!(used(Some("OTHER")), "OTHER", "the variable wins over git config");
     }
 
     /// What the release workflow uses: a signed bundle in a folder, nothing installed, launchd never called.

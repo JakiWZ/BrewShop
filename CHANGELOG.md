@@ -2,6 +2,11 @@
 
 All notable changes to BrewShop. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+- `install.sh` can sign with your own certificate (`git config brewshop.signid`), so Full Disk Access survives a rebuild.
+
 ## 0.3.0 - 2026-12-21
 
 ### Added

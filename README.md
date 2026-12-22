@@ -59,7 +59,7 @@ Needs [Rust](https://rustup.rs) 1.89 or newer. `install.sh` builds a release bin
 
 | What | Where |
 |------|-------|
-| The app bundle (ad-hoc code signed) | `/Applications/BrewShop.app` |
+| The app bundle (code signed, ad-hoc unless you set an identity) | `/Applications/BrewShop.app` |
 | Password dialog helper | `BrewShop.app/Contents/Resources/askpass.sh` |
 | Background check (every 6 h and at login; a reinstall keeps what you set in Settings) | `~/Library/LaunchAgents/com.jaki.brewshop.notify.plist` |
 
@@ -132,6 +132,7 @@ cargo clippy --all-targets -- -D warnings   # lint, as in CI
 
 - `BREWSHOP_BREW=<path>` points BrewShop at another `brew` executable (for example a fake one).
 - `BREWSHOP_BUNDLE_ONLY=<dir> ./install.sh` only builds, signs and verifies `<dir>/BrewShop.app`.
+- `git config brewshop.signid <hash>` (or `BREWSHOP_SIGN_ID`) signs with your own certificate, listed by `security find-identity -v -p codesigning`. Without it the signature is ad-hoc, and macOS drops Full Disk Access at every new build. The certificate name, which may hold your email, is readable in the signed app and in the DMG.
 - `BREWSHOP_DMG_DIR=<dir> ./install.sh` also writes `BrewShop.dmg` into an existing folder.
 - `brewshop --notify` runs the headless check used by the LaunchAgent.
 
