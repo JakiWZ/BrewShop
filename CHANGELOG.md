@@ -7,6 +7,9 @@ All notable changes to BrewShop. Versions follow [Semantic Versioning](https://s
 ### Added
 - `install.sh` can sign with your own certificate (`git config brewshop.signid`), so Full Disk Access survives a rebuild.
 
+### Changed
+- A package whose only issue is coming from a third-party tap is labelled "Third-party" in orange instead of "Unsafe" in red. Downloading it still asks for the password.
+
 ## 0.3.0 - 2026-12-21
 
 ### Added

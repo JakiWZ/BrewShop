@@ -79,7 +79,7 @@ In breve; i dettagli sono in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (in in
 
 - BrewShop contatta `formulae.brew.sh` (catalogo), ciò che Homebrew stesso scarica e, se *Mostra icone delle app* è attivo, un servizio di Google per le icone che vede i nomi dei siti dei pacchetti che scorri. Disattiva le icone per evitarlo.
 - Nessuna telemetria, nessun account, nessuna statistica.
-- I permessi di amministratore sono chiesti da Homebrew (alcuni cask), per i servizi di sistema e prima di scaricare un pacchetto non sicuro (deprecato, via http, da un tap di terze parti, o che richiede una dipendenza così) o di installare da un Brewfile, sempre tramite la finestra della password di macOS.
+- I permessi di amministratore sono chiesti da Homebrew (alcuni cask), per i servizi di sistema e prima di scaricare un pacchetto non sicuro o di terze parti (deprecato, via http, da un tap di terze parti, o che richiede una dipendenza così) o di installare da un Brewfile, sempre tramite la finestra della password di macOS.
 
 Dettagli e segnalazione di vulnerabilità: [SECURITY.md](SECURITY.md).
 

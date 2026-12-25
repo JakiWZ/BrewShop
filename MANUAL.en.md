@@ -22,13 +22,13 @@ Homebrew has two kinds of packages:
 
 - **Top bar**
   - **Discover**: apps as cards, grouped by category. On top: available updates, installed apps to check and your apps.
-  - **My apps**: what is already on your Mac, by category; the *To check* group (unsafe or no longer found) comes first. The *Installed by you* filter leaves out programs installed only as support for others.
+  - **My apps**: what is already on your Mac, by category; the *To check* group (unsafe, third-party or no longer found) comes first. The *Installed by you* filter leaves out programs installed only as support for others.
   - **Updates**: what has a new version. The number next to it says how many.
   - **Services**: programs that run in the background (only with tools turned on, or if some exist).
   - On the right: **Guide**, **Log**, **Settings** and the dot that says whether the catalog is up to date.
 - **Search**: filters the current section by name or description. The most relevant results (exact name, then names starting with what you typed) come first.
 - **Categories**: Homebrew has none, BrewShop guesses them from the words of the description: an app may end up in the wrong one or in *Other*. Each category shows six cards; **See all** opens the whole list.
-- **Cards**: name, description and labels: *Unsafe* (red), *Installed* (green), *Update available* (orange), *Pinned* and *Tool* (grey).
+- **Cards**: name, description and labels: *Unsafe* (red), *Third-party* (orange: it only comes from an outside tap, with no other known problem), *Installed* (green), *Update available* (orange), *Pinned* and *Tool* (grey).
 - **Details**: click a card to open the package page with description, version, website, dependencies, notes from Homebrew and buttons. *Back* or Esc returns to the list.
 - **Activity (bottom)**: shows live what Homebrew is doing. It opens by itself when an operation starts and has a **Cancel** button.
 

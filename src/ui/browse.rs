@@ -1,7 +1,7 @@
 use super::icons::Icon;
 use super::theme::{self, Palette};
 use super::widgets::{self, Btn};
-use super::{banners, search_id};
+use super::{banners, risk_label, search_id};
 use crate::app::{App, Content, Intent, Kind, Section, Shelf, ShelfKind, Tab};
 use crate::catalog::{Level, Pkg};
 use crate::i18n::t;
@@ -422,7 +422,7 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     let key = App::key(pkg);
     let r = ui.interact(rect, ui.id().with("card"), Sense::click());
     let (outdated, installed) = (app.outdated.contains(&key), app.installed.contains(&key));
-    let unsafe_ = !app.risks(pkg).is_empty();
+    let risk = risk_label(&app.risks(pkg), p);
     let painter = &ui.painter().clone(); // a copy: `row_controls` below needs `ui` mutably
     painter.rect_filled(rect, theme::R_CARD, p.card);
     if app.selected == Some(i) || r.hovered() {
@@ -448,8 +448,8 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     }
     let y = rect.bottom() - theme::S4;
     let mut x = text_x;
-    if unsafe_ {
-        x = tag(painter, t("Non sicuro", "Unsafe"), p.danger, x, y);
+    if let Some((text, color)) = risk {
+        x = tag(painter, text, color, x, y);
     }
     if app.missing.contains(&key) {
         x = tag(painter, t("App non trovata", "App not found"), p.warning, x, y);
@@ -478,7 +478,8 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     } else {
         ""
     };
-    let label = format!("{}{state}{}", pkg.name, if unsafe_ { t(", non sicuro", ", unsafe") } else { "" });
+    let risk = risk.map_or_else(String::new, |(text, _)| format!(", {}", text.to_lowercase()));
+    let label = format!("{}{state}{risk}", pkg.name);
     r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, app.selected == Some(i), &label));
     if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         out.push(Intent::Select(i));
@@ -523,8 +524,8 @@ fn row(ui: &mut egui::Ui, app: &App, i: usize, p: &Palette, out: &mut Vec<Intent
             x -= g.size().x + 22.0;
             tag(painter, text, color, x, inner.center().y);
         };
-        if !app.risks(pkg).is_empty() {
-            label_left(t("Non sicuro", "Unsafe"), p.danger);
+        if let Some((text, color)) = risk_label(&app.risks(pkg), p) {
+            label_left(text, color);
         }
         if !pkg.cask {
             label_left(t("Strumento", "Tool"), p.weak);
