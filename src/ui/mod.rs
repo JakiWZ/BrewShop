@@ -13,7 +13,7 @@ pub mod theme;
 pub mod widgets;
 
 use crate::app::{App, Intent, Section};
-use crate::catalog::{CatalogStatus, Level, status_label};
+use crate::catalog::{CatalogStatus, Level, Risk, status_label};
 use crate::i18n::t;
 use eframe::egui::{self, Key, Modifiers};
 
@@ -64,6 +64,16 @@ fn keyboard(ctx: &egui::Context, app: &App, out: &mut Vec<Intent>) {
 pub(crate) fn offline_tip() -> &'static str {
     t("Offline: riprova quando torna la connessione", "Offline: try again when the connection is back")
 }
+
+/// The label for a package's risks, and its colour. Coming from a third-party tap is a matter of trust, not a known problem.
+fn risk_label(risks: &[Risk], p: &theme::Palette) -> Option<(&'static str, egui::Color32)> {
+    match risks {
+        [] => None,
+        [Risk::Tap(_)] => Some((t("Terze parti", "Third-party"), p.warning)),
+        _ => Some((t("Non sicuro", "Unsafe"), p.danger)),
+    }
+}
+
 /// Catalog and Homebrew-read problems as strips at the top of the content.
 fn banners(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     if app.fda_blocks(true)
@@ -321,6 +331,8 @@ mod tests {
             "Sicuro",
             "Deprecato",
             "Non sicuro",
+            "Terze parti",
+            "terze parti",
             "non verificabile",
             "Scaricato",
             "Da un tap",
@@ -349,6 +361,7 @@ mod tests {
                 a.catalog[1].deprecated = true;
                 a.catalog[1].unverified = true;
                 let tap = crate::catalog::Risk::Tap("user/repo".into());
+                a.catalog[4].risks = vec![tap.clone()];
                 a.catalog[1].risks = vec![
                     crate::catalog::Risk::Deprecated("unmaintained".into()),
                     crate::catalog::Risk::Http,
@@ -394,6 +407,18 @@ mod tests {
         }
         assert!(bad.is_empty(), "still Italian: {bad:#?}");
         assert_eq!(browse::count_text(7808), "7,808 packages");
+    }
+
+    #[test]
+    fn a_third_party_tap_alone_is_not_called_unsafe() {
+        let p = &theme::DARK;
+        let tap = || Risk::Tap("me/tap".into());
+        assert_eq!(risk_label(&[], p), None);
+        assert_eq!(risk_label(&[tap()], p), Some(("Terze parti", p.warning)));
+        for other in [Risk::Http, Risk::Deprecated(String::new()), Risk::Dependency("old".into())] {
+            assert_eq!(risk_label(std::slice::from_ref(&other), p), Some(("Non sicuro", p.danger)), "{other:?}");
+            assert_eq!(risk_label(&[tap(), other], p), Some(("Non sicuro", p.danger)), "a tap never hides a worse reason");
+        }
     }
 
     #[test]

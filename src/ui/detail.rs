@@ -1,4 +1,5 @@
 use super::icons::Icon;
+use super::risk_label;
 use super::theme::{self, Palette};
 use super::widgets::{self, Btn};
 use crate::app::{App, Intent};
@@ -262,13 +263,11 @@ fn info_card(ui: &mut egui::Ui, pkg: &Pkg, p: &Palette) {
     });
 }
 
-/// Why the package is unsafe, said before the download.
+/// Why the package is flagged, said before the download.
 fn risk_card(ui: &mut egui::Ui, risks: &[crate::catalog::Risk], p: &Palette) {
-    if risks.is_empty() {
-        return;
-    }
+    let Some((text, color)) = risk_label(risks, p) else { return };
     widgets::card(ui, |ui| {
-        ui.label(RichText::new(t("Non sicuro", "Unsafe")).size(theme::T_BODY).strong().family(crate::ui::theme::medium()).color(p.danger));
+        ui.label(RichText::new(text).size(theme::T_BODY).strong().family(crate::ui::theme::medium()).color(color));
         ui.add_space(theme::S1);
         for r in risks {
             ui.label(RichText::new(r.describe()).size(theme::T_SECONDARY));

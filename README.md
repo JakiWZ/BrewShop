@@ -81,7 +81,7 @@ The full guide is the user manual, also available inside the app (⌘7): [Englis
 | Where | What it does |
 |-------|--------------|
 | **Top bar** | Discover / My apps / Updates / Services, then Guide, Log, Settings and the catalog state. |
-| **Cards** | Name, description and labels: *Unsafe*, *Installed*, *Update available*, *Pinned*, *Tool*. Click a card to open its detail page. |
+| **Cards** | Name, description and labels: *Unsafe*, *Third-party*, *Installed*, *Update available*, *Pinned*, *Tool*. Click a card to open its detail page. |
 | **Updates** | **Update** on a row, tick boxes plus **Update selected**, or **Update all**. "…" > *Ignore this version* hides an update until a newer one is out. |
 | **Reload** | Downloads the catalog again and runs `brew update`. |
 | **Details** | Description, version, website, dependencies, Homebrew's notes and the actions. Uninstall sits in a *Danger zone* and needs a second click. |
@@ -106,7 +106,7 @@ A short tour; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
 
 - BrewShop talks to `formulae.brew.sh` (catalog), to whatever Homebrew itself downloads, and, if *Show app icons* is on, to a Google favicon service that sees the hostnames of the packages you scroll past. Turn the icons off in the settings to avoid that.
 - No telemetry, no account, no analytics.
-- Administrator rights are requested by Homebrew (some casks), for system services, and before downloading an unsafe package (deprecated, over http, from a third-party tap, or needing such a dependency) or restoring a Brewfile, always through the macOS password dialog.
+- Administrator rights are requested by Homebrew (some casks), for system services, and before downloading an unsafe or third-party package (deprecated, over http, from a third-party tap, or needing such a dependency) or restoring a Brewfile, always through the macOS password dialog.
 
 Details and how to report a vulnerability: [SECURITY.md](SECURITY.md).
 

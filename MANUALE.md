@@ -22,13 +22,13 @@ Homebrew distingue due tipi di pacchetti:
 
 - **Barra in alto**
   - **Scopri**: le app a schede, raggruppate per categoria. In cima ci sono gli aggiornamenti disponibili, le app installate da controllare e le tue app.
-  - **Le mie app**: ciò che hai già sul Mac, per categoria; prima il gruppo *Da controllare* (non sicure o non più trovate). Il filtro *Installati da te* esclude i programmi installati solo come supporto ad altri.
+  - **Le mie app**: ciò che hai già sul Mac, per categoria; prima il gruppo *Da controllare* (non sicure, di terze parti o non più trovate). Il filtro *Installati da te* esclude i programmi installati solo come supporto ad altri.
   - **Aggiornamenti**: ciò che ha una versione nuova. Il numero accanto indica quanti.
   - **Servizi**: programmi che girano in background (solo con gli strumenti attivi o se ne esistono).
   - A destra: **Guida**, **Log**, **Impostazioni** e il pallino che dice se il catalogo è aggiornato.
 - **Cerca**: filtra la sezione corrente per nome o descrizione. I risultati più pertinenti (nome esatto, poi nomi che iniziano con il testo cercato) vengono per primi.
 - **Categorie**: Homebrew non le fornisce, BrewShop le indovina dalle parole della descrizione: qualche app può finire in quella sbagliata o in *Altro*. Ogni categoria mostra sei schede; **Vedi tutte** apre l'elenco completo.
-- **Schede**: nome, descrizione ed etichette: *Non sicuro* (rosso), *Installato* (verde), *Aggiornabile* (arancione), *Bloccato* e *Strumento* (grigio).
+- **Schede**: nome, descrizione ed etichette: *Non sicuro* (rosso), *Terze parti* (arancione: viene solo da un tap esterno, senza altri problemi noti), *Installato* (verde), *Aggiornabile* (arancione), *Bloccato* e *Strumento* (grigio).
 - **Dettagli**: clicca una scheda per aprire la pagina del pacchetto con descrizione, versione, sito web, dipendenze, note di Homebrew e pulsanti. *Indietro* o Esc riporta all'elenco.
 - **Attività (in basso)**: mostra in diretta cosa sta facendo Homebrew. Si apre da sola quando parte un'operazione e ha il pulsante **Annulla**.
 
