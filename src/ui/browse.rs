@@ -406,9 +406,10 @@ fn card_row(ui: &mut egui::Ui, app: &App, shelf: usize, ids: &[usize], cols: usi
     }
 }
 
-/// The name a person knows it by: an app's display name, else the package name.
+/// The name a person knows it by: an app's display name, else the package name. A variant ("x@beta") shares
+/// that display name with the original, so it keeps the package name.
 fn shown_name(pkg: &Pkg) -> &str {
-    if pkg.cask && !pkg.title.is_empty() { &pkg.title } else { &pkg.name }
+    if pkg.cask && !pkg.title.is_empty() && !pkg.name.contains('@') { &pkg.title } else { &pkg.name }
 }
 
 /// A small label at `x`, growing to the right; returns where the next one starts.
@@ -707,6 +708,14 @@ fn list(ui: &mut egui::Ui, app: &App, vis: &[usize], p: &Palette, out: &mut Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_variant_is_not_shown_under_the_same_name_as_the_original() {
+        let cask = |name: &str, title: &str| Pkg { cask: true, name: name.into(), title: title.into(), ..Default::default() };
+        assert_eq!(shown_name(&cask("claude-code", "Claude Code")), "Claude Code");
+        assert_eq!(shown_name(&cask("claude-code@latest", "Claude Code")), "claude-code@latest");
+        assert_eq!(shown_name(&cask("plain", "")), "plain");
+    }
 
     #[test]
     fn the_result_counter_is_worded_and_pluralised() {
