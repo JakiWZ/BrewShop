@@ -284,10 +284,10 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
     let size = galley.size() + vec2(20.0, 10.0);
     let (rect, r) = ui.allocate_exact_size(size.max(vec2(0.0, 26.0)), Sense::click());
     if ui.is_rect_visible(rect) {
-        // selected = a soft accent wash with an accent outline (text stays neutral); hover = neutral lift
-        let fill = if r.is_pointer_button_down_on() {
-            theme::tint(p.accent, 0.22)
-        } else if selected {
+        // selected = filled with ink; hover = neutral lift
+        let fill = if selected {
+            p.accent
+        } else if r.is_pointer_button_down_on() {
             theme::tint(p.accent, 0.16)
         } else if r.hovered() {
             theme::tint(p.text, 0.07)
@@ -296,7 +296,8 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
         };
         ui.painter().rect_filled(rect, theme::R_PILL, fill);
         ui.painter().rect_stroke(rect, theme::R_PILL, Stroke::new(1.0, if selected { p.accent } else { p.border }), StrokeKind::Inside);
-        ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
+        let ink = if selected { theme::on_accent(&p) } else { color };
+        ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, ink);
         focus_ring(ui, &r, rect, &p);
     }
     r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, selected, text));

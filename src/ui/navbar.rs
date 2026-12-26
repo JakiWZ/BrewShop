@@ -13,11 +13,11 @@ struct Item {
     badge: Option<(usize, bool)>, // (count, shown next to the name; otherwise only in the tooltip)
 }
 
-/// Padding between a pill's edge and its entries.
+/// Room around a group of entries, so that their focus ring is not clipped.
 const PILL_PAD: f32 = 3.0;
 const PILL_H: f32 = theme::CONTROL_H + 2.0 * PILL_PAD;
-/// Gap between entries of a pill.
-const GAP: f32 = 2.0;
+/// Gap between entries.
+const GAP: f32 = 6.0;
 
 fn hover_wash(p: &Palette) -> egui::Color32 {
     theme::tint(p.text, 0.05)
@@ -39,10 +39,8 @@ fn item_width(ui: &egui::Ui, it: &Item, p: &Palette) -> f32 {
     10.0 + 18.0 + 6.0 + ui.painter().layout_no_wrap(item_text(it), FontId::proportional(theme::T_BODY), p.text).size().x + 10.0
 }
 
-/// The capsule behind a group of entries, and the area where they go.
-fn pill(ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, add: impl FnOnce(&mut egui::Ui)) {
-    ui.painter().rect_filled(rect, theme::R_PILL, p.card);
-    ui.painter().rect_stroke(rect, theme::R_PILL, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+/// The area where a group of entries goes.
+fn group(ui: &mut egui::Ui, rect: egui::Rect, add: impl FnOnce(&mut egui::Ui)) {
     let inside = egui::UiBuilder::new().max_rect(rect.shrink(PILL_PAD)).layout(egui::Layout::left_to_right(Align::Center));
     let mut ui = ui.new_child(inside);
     ui.spacing_mut().item_spacing.x = GAP;
@@ -62,6 +60,8 @@ fn item(ui: &mut egui::Ui, it: &Item, named: bool, active: bool, p: &Palette) ->
             egui::Color32::TRANSPARENT
         };
         ui.painter().rect_filled(rect, theme::R_PILL, fill);
+        // every entry is an outlined pill, the current one filled with ink
+        ui.painter().rect_stroke(rect, theme::R_PILL, Stroke::new(1.5, if active { p.accent } else { p.text }), egui::StrokeKind::Inside);
         let x = if named { rect.left() + 19.0 } else { rect.center().x };
         let icon_rect = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), vec2(18.0, 18.0));
         let on_fill = theme::on_accent(p);
@@ -84,11 +84,11 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     let p = theme::of(ui);
     // the native traffic lights and window drag live in the top strip: the entries start below it
     let margin = Margin { left: theme::S3 as i8, right: theme::S3 as i8, top: theme::TITLEBAR_H as i8, bottom: theme::S2 as i8 };
-    let panel = egui::Panel::top("navbar")
+    egui::Panel::top("navbar")
         .exact_size(theme::TITLEBAR_H + PILL_H + theme::S2)
         .resizable(false)
         .show_separator_line(false)
-        .frame(egui::Frame::new().fill(p.bar).inner_margin(margin).stroke(Stroke::NONE))
+        .frame(egui::Frame::new().fill(p.bg).inner_margin(margin).stroke(Stroke::NONE))
         .show(ui, |ui| {
             let active = app.section();
             let mut items = vec![
@@ -117,14 +117,14 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
             let main_w: f32 = items.iter().map(|it| item_width(ui, it, &p)).sum::<f32>() + GAP * (items.len() - 1) as f32 + 2.0 * PILL_PAD;
             // centred in the window; a narrow one pushes it left rather than under the other pill
             let x = (area.center().x - main_w / 2.0).min(util.left() - theme::S2 - main_w).max(area.left());
-            pill(ui, row(x, main_w), &p, |ui| {
+            group(ui, row(x, main_w), |ui| {
                 for it in &items {
                     if item(ui, it, true, active == it.section, &p).clicked() {
                         out.push(Intent::Section(it.section));
                     }
                 }
             });
-            pill(ui, util, &p, |ui| {
+            group(ui, util, |ui| {
                 for (section, label, icon) in [
                     (Section::Help, t("Guida", "Guide"), Icon::Info),
                     (Section::Log, "Log", Icon::Log),
@@ -137,9 +137,6 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
                 status_dot(ui, app, &p);
             });
         });
-    // a hairline between the bar and the page
-    let r = panel.response.rect;
-    ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, p.border));
 }
 
 /// Catalog status: a dot whose tooltip carries the full text.
@@ -178,13 +175,13 @@ mod tests {
     #[test]
     fn pill_entries_stay_readable_idle_hovered_and_active() {
         for p in [LIGHT, DARK] {
-            let hover = over(p.card, hover_wash(&p));
-            for fill in [p.card, hover] {
+            let hover = over(p.bg, hover_wash(&p));
+            for fill in [p.bg, hover] {
                 assert!(contrast(idle_icon(&p), fill) >= 3.0, "idle icon on {fill:?}");
                 assert!(contrast(p.text, fill) >= 4.5, "name on {fill:?}");
             }
             assert!(contrast(theme::on_accent(&p), p.accent) >= 4.5, "active name");
-            assert!(contrast(p.accent, p.card) >= 3.0, "the active entry must differ from the pill");
+            assert!(contrast(p.accent, p.bg) >= 3.0, "the active entry must differ from the page");
         }
     }
 }

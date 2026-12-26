@@ -27,31 +27,31 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
 }
 
 pub const LIGHT: Palette = Palette {
-    bar: rgb(0xED, 0xEF, 0xF3),
-    bg: rgb(0xFF, 0xFF, 0xFF),
-    card: rgb(0xF6, 0xF7, 0xFA),
-    control: rgb(0xEE, 0xF0, 0xF4),
-    border: rgb(0xD5, 0xD8, 0xE0),
-    separator: rgb(0xE6, 0xE8, 0xED),
-    text: rgb(0x1C, 0x1D, 0x21),
-    weak: rgb(0x62, 0x64, 0x6C),
-    accent: rgb(0x0A, 0x60, 0xDB),
-    success: rgb(0x1B, 0x7B, 0x31),
-    warning: rgb(0x9A, 0x5B, 0x00),
-    fav: rgb(0x80, 0x5E, 0x00),
-    danger: rgb(0xC4, 0x12, 0x2B),
+    bar: rgb(0xDD, 0xE2, 0xE5),
+    bg: rgb(0xE6, 0xEA, 0xEC),
+    card: rgb(0xFF, 0xFF, 0xFF),
+    control: rgb(0xF4, 0xF6, 0xF7),
+    border: rgb(0xB7, 0xBE, 0xC3),
+    separator: rgb(0xD9, 0xDE, 0xE1),
+    text: rgb(0x1B, 0x14, 0x10),
+    weak: rgb(0x5A, 0x52, 0x4E),
+    accent: rgb(0x1B, 0x14, 0x10),
+    success: rgb(0x17, 0x68, 0x2A),
+    warning: rgb(0x7D, 0x4A, 0x00),
+    fav: rgb(0x6B, 0x4E, 0x00),
+    danger: rgb(0xB0, 0x0F, 0x26),
 };
 
 pub const DARK: Palette = Palette {
-    bar: rgb(0x1A, 0x1B, 0x1F),
-    bg: rgb(0x21, 0x22, 0x26),
-    card: rgb(0x28, 0x2A, 0x2F),
-    control: rgb(0x2E, 0x30, 0x38),
-    border: rgb(0x3C, 0x3E, 0x47),
-    separator: rgb(0x2E, 0x30, 0x36),
-    text: rgb(0xF1, 0xF2, 0xF6),
-    weak: rgb(0xA3, 0xA6, 0xB0),
-    accent: rgb(0x4C, 0x9A, 0xFF),
+    bar: rgb(0x14, 0x11, 0x10),
+    bg: rgb(0x1C, 0x18, 0x17),
+    card: rgb(0x28, 0x23, 0x21),
+    control: rgb(0x33, 0x2D, 0x2B),
+    border: rgb(0x4D, 0x44, 0x41),
+    separator: rgb(0x35, 0x2F, 0x2D),
+    text: rgb(0xF2, 0xED, 0xE9),
+    weak: rgb(0xB5, 0xAC, 0xA6),
+    accent: rgb(0xF2, 0xED, 0xE9),
     success: rgb(0x4C, 0xD9, 0x6B),
     warning: rgb(0xFF, 0xB3, 0x40),
     fav: rgb(0xFF, 0xD4, 0x3B),
@@ -70,7 +70,7 @@ pub const S3: f32 = 12.0;
 pub const S4: f32 = 16.0;
 // radii
 pub const R_CONTROL: u8 = 10;
-pub const R_CARD: u8 = 14;
+pub const R_CARD: u8 = 18;
 pub const R_PILL: u8 = 99;
 // sizes
 pub const CONTROL_H: f32 = 34.0;
@@ -79,35 +79,8 @@ pub const ROW_H: f32 = 56.0;
 /// Nothing clickable may sit in it, so page content starts below `TITLEBAR_H + S2`.
 pub const TITLEBAR_H: f32 = 28.0;
 
-/// macOS accent colour choice (`AppleAccentColor`), read once at start-up by `main`; unset = the blue above.
-static SYSTEM_ACCENT: std::sync::OnceLock<Option<i32>> = std::sync::OnceLock::new();
-
-pub fn set_system_accent(code: Option<i32>) {
-    let _ = SYSTEM_ACCENT.set(code);
-}
-
-/// (light, dark) accent for each macOS accent choice; every pair reads as text on the app's surfaces (>= 4.5:1, tested).
-/// Multicolor (the macOS default, no value stored) and any unknown code keep the blue.
-fn accent_for(code: i32) -> Option<(Color32, Color32)> {
-    Some(match code {
-        -1 => (rgb(0x5F, 0x63, 0x68), rgb(0xA6, 0xA6, 0xAD)), // graphite
-        0 => (rgb(0xC0, 0x27, 0x1D), rgb(0xFF, 0x6B, 0x62)),  // red
-        1 => (rgb(0xAB, 0x4E, 0x00), rgb(0xFF, 0x9F, 0x43)),  // orange
-        2 => (rgb(0x8A, 0x65, 0x00), rgb(0xF0, 0xC9, 0x3B)),  // yellow
-        3 => (rgb(0x1B, 0x7B, 0x31), rgb(0x4C, 0xD9, 0x6B)),  // green
-        4 => (LIGHT.accent, DARK.accent),                     // blue
-        5 => (rgb(0x8E, 0x3F, 0xC4), rgb(0xBF, 0x7B, 0xF2)),  // purple
-        6 => (rgb(0xC2, 0x18, 0x5B), rgb(0xFF, 0x6F, 0xA3)),  // pink
-        _ => return None,
-    })
-}
-
 pub fn palette(dark: bool) -> Palette {
-    let mut p = if dark { DARK } else { LIGHT };
-    if let Some(c) = SYSTEM_ACCENT.get().copied().flatten().and_then(accent_for) {
-        p.accent = if dark { c.1 } else { c.0 };
-    }
-    p
+    if dark { DARK } else { LIGHT }
 }
 
 pub fn of(ui: &egui::Ui) -> Palette {
@@ -367,13 +340,9 @@ mod tests {
     }
 
     #[test]
-    fn links_never_take_the_accent_whatever_the_system_colour() {
-        for code in -1..=6 {
-            let (l, d) = accent_for(code).expect("known accent");
-            for (base, accent, dark) in [(LIGHT, l, false), (DARK, d, true)] {
-                let p = Palette { accent, ..base };
-                assert_eq!(visuals(p, dark).hyperlink_color, p.text, "accent {code}");
-            }
+    fn links_are_text_coloured() {
+        for dark in [false, true] {
+            assert_eq!(visuals(palette(dark), dark).hyperlink_color, palette(dark).text);
         }
     }
 
@@ -391,20 +360,5 @@ mod tests {
         for p in [LIGHT, DARK] {
             assert!(contrast(on_accent(&p), p.accent) >= 4.5);
         }
-    }
-
-    #[test]
-    fn every_system_accent_works_as_text_fill_and_outline_in_both_themes() {
-        for code in -1..=6 {
-            let (l, d) = accent_for(code).expect("known accent");
-            for (name, base, accent) in [("light", LIGHT, l), ("dark", DARK, d)] {
-                let p = Palette { accent, ..base };
-                for (_, bg) in surfaces(&p) {
-                    assert!(contrast(accent, bg) >= 4.5, "{name} accent {code} as text on {bg:?}");
-                }
-                assert!(contrast(on_accent(&p), accent) >= 4.5, "{name} accent {code}: label on its fill");
-            }
-        }
-        assert!(accent_for(7).is_none() && accent_for(99).is_none());
     }
 }

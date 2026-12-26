@@ -20,12 +20,6 @@ use std::time::Duration;
 /// Frames painted so far; reported every 10 s on stderr when `BREWSHOP_PERF=1` (diagnostic only, off by default).
 static REPAINTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// The macOS accent colour choice, read once (no polling: a change needs a restart). Absent = multicolor = our blue.
-fn read_system_accent() -> Option<i32> {
-    let out = std::process::Command::new("/usr/bin/defaults").args(["read", "-g", "AppleAccentColor"]).output().ok()?;
-    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
-}
-
 fn start_perf_report() {
     if std::env::var_os("BREWSHOP_PERF").is_none() {
         return;
@@ -181,7 +175,6 @@ fn main() -> eframe::Result {
         },
         Box::new(|cc| {
             start_perf_report();
-            ui::theme::set_system_accent(read_system_accent());
             ui::theme::install(&cc.egui_ctx, app::read_theme_pref());
             Ok(Box::new(App::new(runner, cc.egui_ctx.clone())))
         }),
