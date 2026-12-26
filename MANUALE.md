@@ -22,7 +22,7 @@ Homebrew distingue due tipi di pacchetti:
 
 - **Barra in alto**
   - **Scopri**: le app a schede, raggruppate per categoria. In cima ci sono gli aggiornamenti disponibili, le app installate da controllare e le tue app.
-  - **Le mie app**: ciò che hai già sul Mac, per categoria; prima il gruppo *Da controllare* (non sicure, di terze parti o non più trovate). Il filtro *Installati da te* esclude i programmi installati solo come supporto ad altri.
+  - **Le mie app**: ciò che hai già sul Mac, per categoria; prima il gruppo *Da controllare* (non sicure, di terze parti o non più trovate). Si apre su *Installati da te* (le app, gli strumenti che hai chiesto tu e quelli da controllare); *Tutti* aggiunge i programmi installati solo come supporto ad altri.
   - **Aggiornamenti**: ciò che ha una versione nuova. Il numero accanto indica quanti.
   - **Servizi**: programmi che girano in background (solo con gli strumenti attivi o se ne esistono).
   - A destra: **Guida**, **Log**, **Impostazioni** e il pallino che dice se il catalogo è aggiornato.

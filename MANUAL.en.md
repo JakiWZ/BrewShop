@@ -22,7 +22,7 @@ Homebrew has two kinds of packages:
 
 - **Top bar**
   - **Discover**: apps as cards, grouped by category. On top: available updates, installed apps to check and your apps.
-  - **My apps**: what is already on your Mac, by category; the *To check* group (unsafe, third-party or no longer found) comes first. The *Installed by you* filter leaves out programs installed only as support for others.
+  - **My apps**: what is already on your Mac, by category; the *To check* group (unsafe, third-party or no longer found) comes first. It opens on *Installed by you* (apps, the tools you asked for and anything to check); *All* adds the programs installed only as support for others.
   - **Updates**: what has a new version. The number next to it says how many.
   - **Services**: programs that run in the background (only with tools turned on, or if some exist).
   - On the right: **Guide**, **Log**, **Settings** and the dot that says whether the catalog is up to date.

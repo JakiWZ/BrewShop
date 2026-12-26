@@ -872,6 +872,27 @@ mod tests {
     }
 
     #[test]
+    fn my_apps_opens_on_what_you_installed_and_every_count_agrees() {
+        let mut a = populated();
+        a.catalog = vec![pkg("firefox", true), pkg("wget", false), pkg("openssl", false), pkg("oldlib", false)];
+        a.catalog[3].risks = vec![Risk::Http]; // a dependency worth a look stays in sight
+        a.installed = [(true, "firefox"), (false, "wget"), (false, "openssl"), (false, "oldlib")].map(|(c, n)| (c, n.to_string())).into();
+        a.leaves = ["wget".to_string()].into();
+        a.outdated.clear();
+        let home = frame_info(&mut a, 1100.0).0;
+        assert!(home.contains("Le tue app\n3\n"), "{home}");
+        a.apply(Intent::Section(Section::Installed));
+        let mine = frame_info(&mut a, 1100.0).0;
+        assert!(mine.contains("Installati da te (3)") && mine.contains("3 pacchetti") && !mine.contains("openssl"), "{mine}");
+        assert!(nodes(&mut a).iter().any(|x| x.1 == "Le mie app, 3"), "the top bar counts the same");
+        a.apply(Intent::SetTab(Tab::Installed));
+        assert!(frame_info(&mut a, 1100.0).0.contains("openssl"));
+        a.apply(Intent::Section(Section::Browse));
+        a.apply(Intent::Section(Section::Installed));
+        assert_eq!(a.tab, Tab::Installed, "the choice is remembered");
+    }
+
+    #[test]
     fn rows_of_cards_are_one_gap_apart() {
         let mut a = populated();
         a.catalog = (0..9).map(|i| pkg(&format!("card{i}"), true)).collect();

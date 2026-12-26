@@ -274,14 +274,15 @@ mod tests {
     }
 
     #[test]
-    fn leaves_tab_lists_only_leaf_formulae() {
+    fn leaves_tab_lists_apps_and_leaf_formulae() {
         let mut a = bare_app();
         a.catalog.push(Pkg { name: "wget".into(), ..Default::default() });
         a.catalog.push(Pkg { name: "openssl@3".into(), ..Default::default() });
         a.catalog.push(Pkg { cask: true, name: "wget".into(), ..Default::default() });
         a.leaves = ["wget".to_string()].into();
+        a.installed = [(false, "wget".to_string()), (false, "openssl@3".to_string()), (true, "wget".to_string())].into();
         a.tab = Tab::Leaves;
-        assert_eq!(a.visible(), [0]);
+        assert_eq!(a.visible(), [0, 2], "the dependency is left out");
     }
 
     fn pkg(cask: bool, name: &str) -> Pkg {

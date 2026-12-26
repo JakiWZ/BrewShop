@@ -9,6 +9,15 @@ All notable changes to BrewShop. Versions follow [Semantic Versioning](https://s
 
 ### Changed
 - A package whose only issue is coming from a third-party tap is labelled "Third-party" in orange instead of "Unsafe" in red. Downloading it still asks for the password.
+- "My apps" opens on "Installed by you", which now includes your apps and anything to check; dependencies are under "All".
+- Service rows show the description and a Start or Stop button.
+- "Pin (block updates)" moved into the "…" menu of the details.
+- Card descriptions use two lines.
+
+### Fixed
+- "Update all" is no longer offered when there is nothing to update.
+- The choices in Settings are aligned on the right like the switches.
+- VoiceOver reads cards as buttons and tabs as radio buttons instead of checkboxes, and names the package of each star and "…".
 
 ## 0.3.0 - 2026-12-21
 

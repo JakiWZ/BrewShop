@@ -42,6 +42,8 @@ pub(crate) struct VisCache {
     pub(crate) shelves: Rc<Vec<Shelf>>,
     /// Installed packages worth a look, for the home page's warning.
     pub(crate) review: usize,
+    /// How many shown packages are `is_mine`.
+    pub(crate) mine: usize,
 }
 
 /// Sidebar entries. `Installed` also covers the "installed by you" chip (`Tab::Leaves`).
@@ -301,6 +303,8 @@ pub(crate) struct App {
     summary_pending: bool, // after an upgrade, say what is still outdated once the fresh state arrives
     pub(crate) installed_ver: std::collections::HashMap<Key, String>,
     pub(crate) sort_desc: bool,
+    /// "Tutti" was chosen in Le mie app, which otherwise opens on what you installed.
+    all_installed: bool,
     pub(crate) ctx: Option<eframe::egui::Context>, // for creating icon textures; None in tests
     pub(crate) icons: std::collections::HashMap<String, Option<eframe::egui::TextureHandle>>,
     icons_pending: HashSet<String>,
@@ -416,6 +420,7 @@ impl App {
             summary_pending: false,
             installed_ver: Default::default(),
             sort_desc: false,
+            all_installed: false,
             catalog_at: None,
             ctx: None,
             icons: Default::default(),
@@ -619,7 +624,7 @@ impl App {
                     Tab::Browse => !self.fav_only || self.favorites.contains(&k),
                     Tab::Installed => self.installed.contains(&k),
                     Tab::Updates => self.outdated.contains(&k),
-                    Tab::Leaves => !p.cask && self.leaves.contains(&p.name),
+                    Tab::Leaves => self.is_mine(p),
                     Tab::Services => false,
                 }
             })
@@ -644,9 +649,16 @@ impl App {
             let vis = self.visible();
             let shelves = Rc::new(self.shelves(&vis));
             let review = vis.iter().filter(|&&i| self.installed.contains(&Self::key(&self.catalog[i])) && self.needs_review(&self.catalog[i])).count();
-            self.vis_cache = Some(VisCache { key, vis: Rc::new(vis), shelves, review });
+            let mine = self.catalog.iter().filter(|p| is_shown(p.cask, self.show_formulae) && self.is_mine(p)).count();
+            self.vis_cache = Some(VisCache { key, vis: Rc::new(vis), shelves, review, mine });
         }
         self.vis_cache.as_ref().unwrap().vis.clone()
+    }
+
+    /// Installed because you asked for it: apps, the tools nothing else depends on, and whatever needs a look.
+    fn is_mine(&self, p: &Pkg) -> bool {
+        let k = Self::key(p);
+        self.installed.contains(&k) && (p.cask || self.leaves.contains(&p.name) || self.needs_review(p))
     }
 
     fn needs_review(&self, p: &Pkg) -> bool {
@@ -676,7 +688,7 @@ impl App {
             }
         };
         if home {
-            let mut mine: Vec<usize> = order.iter().copied().filter(|&i| self.installed.contains(&Self::key(&self.catalog[i]))).collect();
+            let mut mine: Vec<usize> = order.iter().copied().filter(|&i| self.is_mine(&self.catalog[i])).collect();
             mine.sort_by_key(|&i| !self.catalog[i].cask); // the apps a person opens, before the libraries under them
             add(ShelfKind::Mine, mine, PREVIEW);
         } else {
@@ -1066,7 +1078,7 @@ impl App {
                 self.detail_open = false;
                 self.tab = match sec {
                     Section::Browse => Tab::Browse,
-                    Section::Installed if self.tab == Tab::Leaves => Tab::Leaves,
+                    Section::Installed if self.show_formulae && !self.all_installed => Tab::Leaves,
                     Section::Installed => Tab::Installed,
                     Section::Updates => Tab::Updates,
                     Section::Services => Tab::Services,
@@ -1075,6 +1087,7 @@ impl App {
                 self.normalize();
             }
             Intent::SetTab(t) => {
+                self.all_installed = t == Tab::Installed;
                 self.tab = t;
                 self.normalize();
             }
@@ -1466,7 +1479,7 @@ mod tests {
         let fake = Arc::new(FakeRunner::new(vec![], vec![]));
         let mut a = app_with(&fake);
         for (sec, tab) in
-            [(Section::Installed, Tab::Installed), (Section::Updates, Tab::Updates), (Section::Services, Tab::Services), (Section::Browse, Tab::Browse)]
+            [(Section::Installed, Tab::Leaves), (Section::Updates, Tab::Updates), (Section::Services, Tab::Services), (Section::Browse, Tab::Browse)]
         {
             a.apply(Intent::Section(sec));
             assert_eq!((a.tab, a.section()), (tab, sec));
@@ -1729,6 +1742,7 @@ mod tests {
         a.catalog.push(Pkg { name: "a-lib".into(), ..Default::default() }.with_hay());
         a.show_formulae = true;
         a.installed = [(true, "g2".to_string()), (false, "a-lib".to_string())].into();
+        a.leaves = ["a-lib".to_string()].into(); // asked for, not a dependency
         a.favorites = [(true, "g8".to_string())].into();
         a.vis_cache = None;
         a.visible_cached();

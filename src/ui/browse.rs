@@ -163,11 +163,12 @@ pub fn page(ui: &mut egui::Ui, app: &App, vis: &[usize], out: &mut Vec<Intent>) 
                 }
             }
             if section == Section::Installed {
+                let mine = app.vis_cache.as_ref().map_or(0, |c| c.mine);
+                if widgets::chip(ui, &crate::tf!("Installati da te ({mine})", "Installed by you ({mine})"), app.tab == Tab::Leaves).clicked() {
+                    out.push(Intent::SetTab(Tab::Leaves));
+                }
                 if widgets::chip(ui, t("Tutti", "All"), app.tab == Tab::Installed).clicked() {
                     out.push(Intent::SetTab(Tab::Installed));
-                }
-                if widgets::chip(ui, &crate::tf!("Installati da te ({})", "Installed by you ({})", app.leaves.len()), app.tab == Tab::Leaves).clicked() {
-                    out.push(Intent::SetTab(Tab::Leaves));
                 }
             }
         });

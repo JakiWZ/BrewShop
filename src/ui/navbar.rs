@@ -73,7 +73,12 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
             let active = app.section();
             let mut items = vec![
                 Item { section: Section::Browse, label: t("Scopri", "Discover"), icon: Icon::Browse, badge: None },
-                Item { section: Section::Installed, label: t("Le mie app", "My apps"), icon: Icon::Installed, badge: Some((app.count(&app.installed), false)) },
+                Item {
+                    section: Section::Installed,
+                    label: t("Le mie app", "My apps"),
+                    icon: Icon::Installed,
+                    badge: Some((app.vis_cache.as_ref().map_or(0, |c| c.mine), false)),
+                },
                 Item { section: Section::Updates, label: t("Aggiornamenti", "Updates"), icon: Icon::Updates, badge: Some((app.count(&app.outdated), true)) },
             ];
             if app.show_formulae || !app.services.is_empty() {
