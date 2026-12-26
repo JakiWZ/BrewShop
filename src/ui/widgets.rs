@@ -226,7 +226,9 @@ pub fn segmented(ui: &mut Ui, options: &[&str], selected: usize) -> Option<usize
     let mut hit = None;
     ui.spacing_mut().item_spacing.x = 0.0;
     // explicit direction: `horizontal` would mirror inside a right-to-left row and swap the rounded ends
-    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+    // only its own width: `with_layout` would take the whole row and push the control away from the right edge
+    let width = options.iter().map(|l| ui.painter().layout_no_wrap(l.to_string(), font.clone(), p.text).size().x + 28.0).sum();
+    ui.allocate_ui_with_layout(vec2(width, 28.0), egui::Layout::left_to_right(egui::Align::Center), |ui| {
         for (i, label) in options.iter().enumerate() {
             let g = ui.painter().layout_no_wrap(label.to_string(), font.clone(), p.text);
             let (rect, r) = ui.allocate_exact_size(vec2(g.size().x + 28.0, 28.0), Sense::click());
@@ -483,6 +485,25 @@ pub fn search_field(ui: &mut Ui, text: &str, id: egui::Id) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_segmented_control_sits_at_the_end_of_a_right_to_left_row() {
+        let ctx = egui::Context::default();
+        let mut gap = f32::NAN;
+        let mut o = ctx.run_ui(Default::default(), |ui| {
+            ui.horizontal(|ui| {
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let right = ui.max_rect().right();
+                    segmented(ui, &["a", "b"], 0);
+                    gap = right - ui.min_rect().right();
+                    let width = ui.min_rect().width();
+                    assert!(width < 200.0, "takes only its own width: {width}");
+                });
+            });
+        });
+        o.textures_delta.clear();
+        assert!(gap.abs() < 0.5, "{gap}");
+    }
 
     #[test]
     fn ghost_drops_only_the_resting_box() {
