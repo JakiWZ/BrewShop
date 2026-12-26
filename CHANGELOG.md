@@ -7,6 +7,7 @@ All notable changes to BrewShop. Versions follow [Semantic Versioning](https://s
 ### Added
 - "Discover" lists the most installed packages of the last 30 days first, with a filter per category.
 - "Install" and "Open" buttons on the cards.
+- New app icon: four category labels, one being installed.
 - New look: cards with a label in their category's colour, rank and install count, Bricolage Grotesque, ink instead of the system accent colour.
 - The top bar is two pills: the sections in the middle, Guide, Log and Settings on the right.
 - `install.sh` can sign with your own certificate (`git config brewshop.signid`), so Full Disk Access survives a rebuild.
