@@ -951,7 +951,7 @@ mod tests {
             };
             // three columns: card3 is right under card0
             let step = y("card3") - y("card0");
-            assert!((step - (120.0 + theme::S3)).abs() < 1.0, "row step {step} (flat: {flat})");
+            assert!((step - (200.0 + theme::S3)).abs() < 1.0, "row step {step} (flat: {flat})");
         }
     }
 

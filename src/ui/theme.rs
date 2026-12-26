@@ -1,5 +1,6 @@
 //! Design system: colour tokens (light/dark), spacing, radii and the egui style built from them.
 use crate::app::ThemePref;
+use crate::category::Category;
 use eframe::egui::{self, Color32, FontFamily, FontId, TextStyle, Theme};
 
 #[derive(Clone, Copy)]
@@ -81,6 +82,24 @@ pub const TITLEBAR_H: f32 = 28.0;
 
 pub fn palette(dark: bool) -> Palette {
     if dark { DARK } else { LIGHT }
+}
+
+/// (fill, text) of a category's label. The same in both themes: the colour is what names the category.
+pub fn label_colors(c: Category) -> (Color32, Color32) {
+    let white = |fill| (fill, Color32::WHITE);
+    match c {
+        Category::Internet => white(rgb(0x1F, 0x6F, 0xA8)),
+        Category::Chat => white(rgb(0x8E, 0x2C, 0x48)),
+        Category::Office => white(rgb(0x4A, 0x32, 0x22)),
+        Category::Media => white(rgb(0x5B, 0x3A, 0x8C)),
+        Category::Music => white(rgb(0xB0, 0x44, 0x1D)),
+        Category::Games => white(rgb(0x2F, 0x6B, 0x3A)),
+        Category::Security => white(rgb(0x31, 0x41, 0x4F)),
+        Category::Utilities => (rgb(0xE8, 0xA3, 0x17), LIGHT.text),
+        Category::Dev => white(rgb(0x1F, 0x5C, 0x4A)),
+        Category::Fonts => white(rgb(0x7A, 0x3B, 0x6E)),
+        Category::Other => white(rgb(0x59, 0x61, 0x6B)),
+    }
 }
 
 pub fn of(ui: &egui::Ui) -> Palette {
@@ -337,6 +356,16 @@ mod tests {
         }
         // an accented capital lays out too
         assert!(width(&ctx, "È", FontFamily::Proportional) > 0.0);
+    }
+
+    #[test]
+    fn every_category_label_can_be_read_and_told_apart() {
+        let mut seen = std::collections::HashSet::new();
+        for c in Category::ALL {
+            let (fill, text) = label_colors(c);
+            assert!(contrast(text, fill) >= 4.5, "{c:?}: {:.2}", contrast(text, fill));
+            assert!(seen.insert(fill), "{c:?} repeats a colour");
+        }
     }
 
     #[test]

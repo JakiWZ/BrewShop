@@ -165,7 +165,7 @@ pub fn page(ui: &mut egui::Ui, app: &App, vis: &[usize], out: &mut Vec<Intent>) 
                 }
                 for c in Category::ALL {
                     let on = app.cat == Some(c);
-                    if widgets::chip(ui, c.label(), on).clicked() {
+                    if widgets::chip_with(ui, c.label(), on, Some(theme::label_colors(c).0)).clicked() {
                         out.push(Intent::SetCategory((!on).then_some(c)));
                     }
                 }
@@ -318,7 +318,7 @@ fn row_h(app: &App) -> f32 {
 }
 
 fn card_h(app: &App) -> f32 {
-    if app.compact { 96.0 } else { 120.0 }
+    if app.compact { 152.0 } else { 200.0 }
 }
 
 /// Cards side by side: at most three, so that the six of a home shelf always fill whole rows.
@@ -412,6 +412,24 @@ fn shown_name(pkg: &Pkg) -> &str {
     if pkg.cask && !pkg.title.is_empty() && !pkg.name.contains('@') { &pkg.title } else { &pkg.name }
 }
 
+/// The coloured head of a card.
+fn band_h(app: &App) -> f32 {
+    if app.compact { 80.0 } else { 100.0 }
+}
+
+/// "513959" as people write it.
+fn grouped(n: u32, sep: char) -> String {
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (k, d) in digits.chars().enumerate() {
+        if k > 0 && (digits.len() - k).is_multiple_of(3) {
+            out.push(sep);
+        }
+        out.push(d);
+    }
+    out
+}
+
 /// A small label at `x`, growing to the right; returns where the next one starts.
 fn tag(painter: &egui::Painter, text: &str, color: egui::Color32, x: f32, y: f32) -> f32 {
     let g = painter.layout_no_wrap(text.to_string(), FontId::proportional(theme::T_SECONDARY), color);
@@ -421,7 +439,7 @@ fn tag(painter: &egui::Painter, text: &str, color: egui::Color32, x: f32, y: f32
     b.right() + 6.0
 }
 
-/// Icon, name, one line of description, state labels, star (and "…" among the installed ones).
+/// A label in the category's colour (icon, rank, name), then description, state and the one action.
 fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, out: &mut Vec<Intent>) {
     let pkg = &app.catalog[i];
     let key = App::key(pkg);
@@ -433,30 +451,35 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     if app.selected == Some(i) || r.hovered() {
         painter.rect_filled(rect, theme::R_CARD, theme::tint(p.text, 0.05));
     }
-    let edge = if app.selected == Some(i) { p.weak } else { p.separator };
-    painter.rect_stroke(rect, theme::R_CARD, egui::Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-    let ar = 20.0;
-    widgets::paint_pkg_icon(painter, rect.min + vec2(theme::S3 + ar, theme::S3 + ar), ar, &pkg.name, app.icon(pkg));
+    let (fill, ink) = theme::label_colors(pkg.category);
+    let band = egui::Rect::from_min_size(rect.min, vec2(rect.width(), band_h(app)));
+    painter.rect_filled(band, egui::CornerRadius { nw: theme::R_CARD, ne: theme::R_CARD, sw: 0, se: 0 }, fill);
+    let ar = if app.compact { 14.0 } else { 18.0 };
+    let badge = egui::Rect::from_min_size(rect.min + vec2(theme::S3, theme::S3), vec2(ar * 2.0, ar * 2.0));
+    painter.rect_filled(badge.expand(3.0), theme::R_CONTROL, egui::Color32::WHITE);
+    widgets::paint_pkg_icon(painter, badge.center(), ar, &pkg.name, app.icon(pkg));
     if let Some(d) = app.icon_wanted(pkg) {
         out.push(Intent::WantIcon(d));
     }
+    if pkg.rank > 0 && app.tab == Tab::Browse {
+        let rank = painter.layout_no_wrap(format!("n. {}", pkg.rank), FontId::new(theme::T_SECONDARY, theme::medium()), ink);
+        painter.galley(pos2(badge.right() + theme::S3, badge.center().y - rank.size().y / 2.0), rank, ink);
+    }
     let top = egui::Rect::from_min_size(rect.min + vec2(0.0, theme::S1), vec2(rect.width(), theme::CONTROL_H + 8.0));
-    let controls_left = row_controls(ui, app, i, top, out);
-    let text_x = rect.left() + theme::S3 * 2.0 + ar * 2.0;
-    let name_color = if app.favorites.contains(&key) { p.fav } else { p.text };
-    let name = elided(painter, shown_name(pkg), FontId::new(theme::T_BODY, theme::medium()), name_color, controls_left - text_x - theme::S2);
-    painter.galley(pos2(text_x, rect.top() + theme::S3), name, name_color);
+    row_controls(ui, app, i, top, Some(ink), out);
+    let name = elided(painter, shown_name(pkg), FontId::new(theme::T_TITLE, theme::display()), ink, rect.width() - 2.0 * theme::S3);
+    painter.galley(pos2(rect.left() + theme::S3, band.bottom() - theme::S2 - name.size().y), name, ink);
     if app.show_desc {
         let desc = if pkg.desc.is_empty() { t("Nessuna descrizione", "No description") } else { pkg.desc.as_str() };
-        let mut job = LayoutJob::simple_singleline(desc.to_owned(), FontId::proportional(theme::T_SECONDARY), p.weak);
-        job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - text_x - theme::S3).max(10.0));
+        let mut job = LayoutJob::simple_singleline(desc.to_owned(), FontId::proportional(theme::T_SECONDARY), p.text);
+        job.wrap = egui::text::TextWrapping::truncate_at_width((rect.width() - 2.0 * theme::S3).max(10.0));
         // a compact card has room for one line only
         job.wrap.max_rows = if app.compact { 1 } else { 2 };
         job.wrap.break_anywhere = false;
-        painter.galley(pos2(text_x, rect.top() + theme::S3 + 26.0), painter.layout_job(job), p.weak);
+        painter.galley(pos2(rect.left() + theme::S3, band.bottom() + theme::S2), painter.layout_job(job), p.text);
     }
-    let y = rect.bottom() - theme::S4;
-    let mut x = text_x;
+    let y = rect.bottom() - theme::S2 - theme::CONTROL_H / 2.0;
+    let mut x = rect.left() + theme::S3;
     if let Some((text, color)) = risk {
         x = tag(painter, text, color, x, y);
     }
@@ -464,8 +487,6 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
         x = tag(painter, t("App non trovata", "App not found"), p.warning, x, y);
     } else if outdated {
         x = tag(painter, t("Aggiornabile", "Update available"), p.warning, x, y);
-    } else if installed && app.tab == Tab::Browse {
-        x = tag(painter, t("Installato", "Installed"), p.success, x, y);
     }
     if !pkg.cask && app.pinned.contains(&pkg.name) {
         x = tag(painter, t("Bloccato", "Pinned"), p.weak, x, y);
@@ -473,12 +494,26 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     if !pkg.cask {
         x = tag(painter, t("Strumento", "Tool"), p.weak, x, y);
     }
-    let right = card_action(ui, app, i, rect, out);
-    if app.section() == Section::Installed {
-        // long versions (e.g. "4.29.0,<sha>") are elided; the detail page shows them whole
-        let shown = app.installed_ver.get(&key).unwrap_or(&pkg.version);
-        let g = elided(painter, shown, FontId::proportional(theme::T_SECONDARY), p.weak, (right - x - theme::S3).min(120.0));
-        painter.galley(pos2(right - theme::S3 - g.size().x, y - g.size().y / 2.0), g.clone(), p.weak);
+    let mut right = card_action(ui, app, i, rect, out);
+    // nothing to do with it: say that it is there, where the button would be
+    if right == rect.right() && installed && app.tab == Tab::Browse {
+        let g = painter.layout_no_wrap(t("Installato", "Installed").to_string(), FontId::proportional(theme::T_SECONDARY), p.success);
+        right -= theme::S3 + g.size().x;
+        painter.galley(pos2(right, y - g.size().y / 2.0), g, p.success);
+    }
+    // the version among your apps, else how many installed it; long versions are elided, the detail page has them whole
+    let fact = if app.section() == Section::Installed {
+        app.installed_ver.get(&key).unwrap_or(&pkg.version).clone()
+    } else if pkg.installs > 0 {
+        let n = grouped(pkg.installs, t(".", ",").chars().next().unwrap_or(' '));
+        crate::tf!("{n} installazioni", "{n} installs")
+    } else {
+        String::new()
+    };
+    let room = (right - x - theme::S3).min(150.0);
+    if room > 40.0 && !fact.is_empty() {
+        let g = elided(painter, &fact, FontId::proportional(theme::T_SECONDARY), p.weak, room);
+        painter.galley(pos2(x, y - g.size().y / 2.0), g, p.weak);
     }
     widgets::focus_ring(ui, &r, rect, p);
     let state = if outdated {
@@ -557,7 +592,7 @@ fn row(ui: &mut egui::Ui, app: &App, i: usize, p: &Palette, out: &mut Vec<Intent
             out.push(Intent::WantIcon(d));
         }
         // the controls' width varies (long versions, "si aggiorna da sola"), so the text stops where they start
-        let mut x = row_controls(ui, app, i, inner, out);
+        let mut x = row_controls(ui, app, i, inner, None, out);
         let mut label_left = |text: &str, color: egui::Color32| {
             let g = painter.layout_no_wrap(text.to_string(), FontId::proportional(theme::T_SECONDARY), color);
             x -= g.size().x + 22.0;
@@ -592,7 +627,9 @@ fn row(ui: &mut egui::Ui, app: &App, i: usize, p: &Palette, out: &mut Vec<Intent
 
 /// Controls drawn on top of a row: "…" menu (Installed) or old→new version, "Aggiorna" and a menu (Updates).
 /// Returns the left edge of what was drawn (`inner.right()` when nothing was).
-fn row_controls(ui: &mut egui::Ui, app: &App, i: usize, inner: egui::Rect, out: &mut Vec<Intent>) -> f32 {
+/// `on` is the text colour of the coloured surface they sit on, if any.
+fn row_controls(ui: &mut egui::Ui, app: &App, i: usize, inner: egui::Rect, on: Option<egui::Color32>, out: &mut Vec<Intent>) -> f32 {
+    let on = on.unwrap_or(theme::of(ui).text);
     let section = app.section();
     let pkg = &app.catalog[i];
     let fav = app.favorites.contains(&App::key(pkg));
@@ -605,14 +642,14 @@ fn row_controls(ui: &mut egui::Ui, app: &App, i: usize, inner: egui::Rect, out: 
         } else {
             (Icon::Star, crate::tf!("Aggiungi {name} ai preferiti", "Add {name} to favourites"))
         };
-        if widgets::icon_button(ui, icon, &tip).clicked() {
+        if widgets::icon_button_in(ui, icon, &tip, on).clicked() {
             out.push(Intent::ToggleFavorite(i));
         }
     };
     let menu = |ui: &mut egui::Ui, out: &mut Vec<Intent>, label: &str| {
         widgets::ghost(ui.style_mut());
         let r = ui
-            .menu_button(label, |ui| {
+            .menu_button(RichText::new(label).color(on), |ui| {
                 if ui.button(t("Dettagli", "Details")).clicked() {
                     out.push(Intent::Select(i));
                     ui.close();
@@ -715,6 +752,15 @@ mod tests {
         assert_eq!(shown_name(&cask("claude-code", "Claude Code")), "Claude Code");
         assert_eq!(shown_name(&cask("claude-code@latest", "Claude Code")), "claude-code@latest");
         assert_eq!(shown_name(&cask("plain", "")), "plain");
+    }
+
+    #[test]
+    fn install_counts_are_grouped_by_thousands() {
+        assert_eq!(grouped(0, '.'), "0");
+        assert_eq!(grouped(999, '.'), "999");
+        assert_eq!(grouped(1000, '.'), "1.000");
+        assert_eq!(grouped(513959, ','), "513,959");
+        assert_eq!(grouped(u32::MAX, '.'), "4.294.967.295");
     }
 
     #[test]

@@ -25,6 +25,7 @@ pub struct Pkg {
     pub unverified: bool,        // cask without checksum: said in its details, but not unsafe by itself
     pub category: Category,
     pub installs: u32, // installations in the last 30 days (Homebrew's analytics); 0 = unknown
+    pub rank: u32,     // position by `installs` among all packages; 0 = no figure
     pub hay: String,   // lowercased name+title+desc, built once so searching doesn't allocate per keystroke
 }
 
@@ -128,6 +129,7 @@ pub fn parse_formulae(json: &[u8]) -> serde_json::Result<Vec<Pkg>> {
                 unverified: false,
                 category: Default::default(),
                 installs: 0,
+                rank: 0,
                 risks: risks(f.deprecated.unwrap_or(false), f.deprecation_reason, url, f.tap),
                 cask: false,
                 name: f.name,
@@ -156,6 +158,7 @@ pub fn parse_casks(json: &[u8]) -> serde_json::Result<Vec<Pkg>> {
                 unverified: c.sha256.as_deref() == Some("no_check"),
                 category: Default::default(),
                 installs: 0,
+                rank: 0,
                 risks: risks(c.deprecated.unwrap_or(false), c.deprecation_reason, c.url.as_deref(), c.tap),
                 cask: true,
                 name: c.token,
@@ -295,6 +298,12 @@ pub fn add_popularity(pkgs: &mut [Pkg], dir: &Path, source: Option<&dyn CatalogS
         for p in pkgs.iter_mut().filter(|p| p.cask == cask) {
             p.installs = counts.get(&p.name).copied().unwrap_or(0);
         }
+    }
+    // one ranking for apps and tools together, the order Discover shows them in
+    let mut ranked: Vec<usize> = (0..pkgs.len()).filter(|&i| pkgs[i].installs > 0).collect();
+    ranked.sort_by_key(|&i| std::cmp::Reverse(pkgs[i].installs));
+    for (n, i) in ranked.into_iter().enumerate() {
+        pkgs[i].rank = n as u32 + 1;
     }
 }
 
@@ -515,6 +524,7 @@ mod tests {
         let good = Stats(Ok(r#"{"items":[{"KEY":"a","count":"513,959"},{"KEY":"b","count":"x"},{"count":"3"}]}"#));
         add_popularity(&mut pkgs, &dir, Some(&good));
         assert_eq!([pkgs[0].installs, pkgs[1].installs], [513_959, 513_959]);
+        assert_eq!([pkgs[0].rank, pkgs[1].rank], [1, 2], "one ranking across apps and tools");
         for bad in [Stats(Err(())), Stats(Ok("<html>")), Stats(Ok(r#"{"items":[]}"#))] {
             pkgs[0].installs = 0;
             add_popularity(&mut pkgs, &dir, Some(&bad));

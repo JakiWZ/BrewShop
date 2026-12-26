@@ -118,6 +118,12 @@ pub fn back_button(ui: &mut Ui, label: &str) -> Response {
 
 /// Square icon-only button with an accessible label and tooltip.
 pub fn icon_button(ui: &mut Ui, icon: Icon, label: &str) -> Response {
+    let color = theme::of(ui).text;
+    icon_button_in(ui, icon, label, color)
+}
+
+/// An icon button on a coloured surface: `color` is what reads on it.
+pub fn icon_button_in(ui: &mut Ui, icon: Icon, label: &str, color: Color32) -> Response {
     let p = theme::of(ui);
     let (rect, r) = ui.allocate_exact_size(vec2(theme::CONTROL_H, theme::CONTROL_H), Sense::click());
     let enabled = ui.is_enabled();
@@ -127,12 +133,12 @@ pub fn icon_button(ui: &mut Ui, icon: Icon, label: &str) -> Response {
         } else if r.is_pointer_button_down_on() {
             theme::tint(p.accent, 0.20)
         } else if r.hovered() {
-            theme::tint(p.text, 0.07)
+            theme::tint(color, 0.15)
         } else {
             Color32::TRANSPARENT
         };
         ui.painter().rect_filled(rect, theme::R_CONTROL, fill);
-        icons::paint(ui.painter(), rect.shrink(6.0), icon, if enabled { p.text } else { theme::tint(p.text, 0.4) });
+        icons::paint(ui.painter(), rect.shrink(6.0), icon, if enabled { color } else { theme::tint(color, 0.4) });
         focus_ring(ui, &r, rect, &p);
     }
     r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, enabled, label));
@@ -277,11 +283,17 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
 }
 
 pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
+    chip_with(ui, text, selected, None)
+}
+
+/// A chip that may carry the colour of what it filters, so the chips double as the legend of the labels.
+pub fn chip_with(ui: &mut Ui, text: &str, selected: bool, swatch: Option<Color32>) -> Response {
     let p = theme::of(ui);
     let font = FontId::proportional(crate::ui::theme::T_BODY);
     let color = p.text;
     let galley = ui.painter().layout_no_wrap(text.to_string(), font, color);
-    let size = galley.size() + vec2(20.0, 10.0);
+    let lead = if swatch.is_some() { 18.0 } else { 0.0 };
+    let size = galley.size() + vec2(20.0 + lead, 10.0);
     let (rect, r) = ui.allocate_exact_size(size.max(vec2(0.0, 26.0)), Sense::click());
     if ui.is_rect_visible(rect) {
         // selected = filled with ink; hover = neutral lift
@@ -297,7 +309,11 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
         ui.painter().rect_filled(rect, theme::R_PILL, fill);
         ui.painter().rect_stroke(rect, theme::R_PILL, Stroke::new(1.0, if selected { p.accent } else { p.border }), StrokeKind::Inside);
         let ink = if selected { theme::on_accent(&p) } else { color };
-        ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, ink);
+        if let Some(c) = swatch {
+            let square = egui::Rect::from_center_size(egui::pos2(rect.left() + 16.0, rect.center().y), vec2(12.0, 12.0));
+            ui.painter().rect_filled(square, 3, c);
+        }
+        ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0 + vec2(lead / 2.0, 0.0), galley, ink);
         focus_ring(ui, &r, rect, &p);
     }
     r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, selected, text));
