@@ -312,6 +312,8 @@ pub fn chip_with(ui: &mut Ui, text: &str, selected: bool, swatch: Option<Color32
         if let Some(c) = swatch {
             let square = egui::Rect::from_center_size(egui::pos2(rect.left() + 16.0, rect.center().y), vec2(12.0, 12.0));
             ui.painter().rect_filled(square, 3, c);
+            // the darkest categories would vanish into a dark chip
+            ui.painter().rect_stroke(square, 3, Stroke::new(1.0, p.weak), StrokeKind::Outside);
         }
         ui.painter().galley_with_override_text_color(rect.center() - galley.size() / 2.0 + vec2(lead / 2.0, 0.0), galley, ink);
         focus_ring(ui, &r, rect, &p);
