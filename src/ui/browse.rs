@@ -443,8 +443,12 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     painter.galley(pos2(text_x, rect.top() + theme::S3), name, name_color);
     if app.show_desc {
         let desc = if pkg.desc.is_empty() { t("Nessuna descrizione", "No description") } else { pkg.desc.as_str() };
-        let g = elided(painter, desc, FontId::proportional(theme::T_SECONDARY), p.weak, rect.right() - text_x - theme::S3);
-        painter.galley(pos2(text_x, rect.top() + theme::S3 + 26.0), g, p.weak);
+        let mut job = LayoutJob::simple_singleline(desc.to_owned(), FontId::proportional(theme::T_SECONDARY), p.weak);
+        job.wrap = egui::text::TextWrapping::truncate_at_width((rect.right() - text_x - theme::S3).max(10.0));
+        // a compact card has room for one line only
+        job.wrap.max_rows = if app.compact { 1 } else { 2 };
+        job.wrap.break_anywhere = false;
+        painter.galley(pos2(text_x, rect.top() + theme::S3 + 26.0), painter.layout_job(job), p.weak);
     }
     let y = rect.bottom() - theme::S4;
     let mut x = text_x;

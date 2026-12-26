@@ -760,6 +760,37 @@ mod tests {
     }
 
     #[test]
+    fn a_long_description_takes_two_lines_on_a_card_and_one_when_compact() {
+        for (compact, rows) in [(false, 2), (true, 1)] {
+            let mut a = app();
+            let mut long = pkg("wordy", true);
+            long.desc = "a very long description ".repeat(40);
+            a.catalog = vec![long.with_hay()];
+            a.compact = compact;
+            a.query = "wordy".into(); // one flat grid, no shelves
+            let ctx = egui::Context::default();
+            theme::install(&ctx, ThemePref::Light);
+            let mut found = vec![];
+            for _ in 0..2 {
+                let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0))), ..Default::default() };
+                let mut o = ctx.run_ui(raw, |ui| {
+                    render(&mut a, ui);
+                });
+                o.textures_delta.clear();
+                found = o
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::epaint::Shape::Text(t) if t.galley.text().starts_with("a very long") => Some(t.galley.rows.len()),
+                        _ => None,
+                    })
+                    .collect();
+            }
+            assert_eq!(found, [rows], "compact {compact}");
+        }
+    }
+
+    #[test]
     fn rows_of_cards_are_one_gap_apart() {
         let mut a = populated();
         a.catalog = (0..9).map(|i| pkg(&format!("card{i}"), true)).collect();
