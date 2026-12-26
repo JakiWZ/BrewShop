@@ -193,17 +193,28 @@ pub fn medium() -> FontFamily {
     FontFamily::Name("medium".into())
 }
 
-/// Inter (OFL, assets/fonts) in front of egui's defaults, which stay as fallback for emoji and symbols.
+/// Heavy family for the names on the category labels.
+pub fn display() -> FontFamily {
+    FontFamily::Name("display".into())
+}
+
+/// Bricolage Grotesque (OFL, assets/fonts), one variable file at three weights, in front of Inter and egui's
+/// defaults, which stay as fallback for emoji and symbols.
 pub fn fonts() -> egui::FontDefinitions {
+    const BYTES: &[u8] = include_bytes!("../../assets/fonts/BricolageGrotesque.ttf");
     let mut f = egui::FontDefinitions::default();
-    for (name, bytes) in
-        [("inter", &include_bytes!("../../assets/fonts/Inter-Regular.ttf")[..]), ("inter-medium", &include_bytes!("../../assets/fonts/Inter-Medium.ttf")[..])]
+    // Inter stays behind it for the symbols it lacks (⚠, the chevrons)
+    f.font_data.insert("inter".into(), egui::FontData::from_static(include_bytes!("../../assets/fonts/Inter-Regular.ttf")).into());
+    let mut fallback = f.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    fallback.insert(0, "inter".to_string());
+    for (name, family, weight, size) in
+        [("text", FontFamily::Proportional, 400.0, 14.0), ("medium", medium(), 650.0, 14.0), ("display", display(), 800.0, 24.0)]
     {
-        f.font_data.insert(name.into(), egui::FontData::from_static(bytes).into());
+        let coords = egui::epaint::text::VariationCoords::new([(b"wght", weight), (b"opsz", size)]);
+        let data = egui::FontData::from_static(BYTES).tweak(egui::FontTweak { coords, ..Default::default() });
+        f.font_data.insert(name.into(), data.into());
+        f.families.insert(family, std::iter::once(name.to_string()).chain(fallback.clone()).collect());
     }
-    let fallback = f.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
-    f.families.insert(FontFamily::Proportional, std::iter::once("inter".to_string()).chain(fallback.clone()).collect());
-    f.families.insert(medium(), std::iter::once("inter-medium".to_string()).chain(fallback).collect());
     f
 }
 
@@ -322,14 +333,15 @@ mod tests {
     }
 
     #[test]
-    fn inter_leads_both_families_and_keeps_egui_fallbacks() {
+    fn bricolage_leads_every_family_and_keeps_egui_fallbacks() {
         let f = fonts();
         let prop = &f.families[&FontFamily::Proportional];
-        let semi = &f.families[&medium()];
-        assert_eq!(prop[0], "inter");
-        assert_eq!(semi[0], "inter-medium");
-        assert!(prop.len() > 1 && prop[1..] == semi[1..], "same fallbacks after Inter: {prop:?} / {semi:?}");
-        assert!(prop.iter().chain(semi).all(|n| f.font_data.contains_key(n)), "every family entry has its data");
+        for (family, lead) in [(FontFamily::Proportional, "text"), (medium(), "medium"), (display(), "display")] {
+            let names = &f.families[&family];
+            assert_eq!(names[0], lead);
+            assert!(names.len() > 1 && names[1..] == prop[1..], "same fallbacks: {names:?}");
+            assert!(names.iter().all(|n| f.font_data.contains_key(n)), "every family entry has its data");
+        }
     }
 
     #[test]
@@ -350,7 +362,7 @@ mod tests {
                 assert!(g.size().x.is_finite(), "{text:?}");
             }
         }
-        // Inter covers Italian accents itself: the accented word is as wide as in Inter, not a fallback box
+        // an accented capital lays out too
         assert!(width(&ctx, "È", FontFamily::Proportional) > 0.0);
     }
 
