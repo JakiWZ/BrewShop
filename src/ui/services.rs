@@ -3,7 +3,7 @@ use super::theme::{self, Palette};
 use super::widgets::{self, Btn};
 use crate::app::{App, Intent};
 use crate::i18n::t;
-use eframe::egui::{self, Color32, CursorIcon, RichText, Sense, WidgetInfo, WidgetType, vec2};
+use eframe::egui::{self, Color32, CursorIcon, FontId, RichText, Sense, WidgetInfo, WidgetType, text::LayoutJob, vec2};
 
 fn status_color(p: &Palette, status: &str) -> Color32 {
     match status {
@@ -39,6 +39,15 @@ fn actions(status: &str) -> Vec<(&'static str, &'static str, Btn)> {
     }
 }
 
+/// The one command worth a button on the row: stop what runs, start what is stopped.
+fn quick_action(status: &str) -> Option<(&'static str, &'static str)> {
+    match status.trim() {
+        "started" | "scheduled" | "error" => Some((t("Ferma", "Stop"), "stop")),
+        "stopped" | "none" => Some((t("Avvia", "Start"), "start")),
+        _ => None,
+    }
+}
+
 pub fn list(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     let p = theme::of(ui);
     ui.label(RichText::new(t("Servizi", "Services")).size(crate::ui::theme::T_TITLE).strong().family(crate::ui::theme::medium()));
@@ -56,7 +65,7 @@ pub fn list(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
         ui.spacing_mut().item_spacing.y = 2.0;
         for (name, status, _) in &app.services {
             let selected = app.svc.as_deref() == Some(name.as_str());
-            let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), 48.0), Sense::click());
+            let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), theme::ROW_H), Sense::click());
             if ui.is_rect_visible(rect) {
                 if selected {
                     ui.painter().rect_filled(rect, theme::R_CONTROL, theme::tint(p.accent, 0.14));
@@ -64,19 +73,38 @@ pub fn list(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
                     ui.painter().rect_filled(rect, theme::R_CONTROL, p.card);
                 }
                 widgets::paint_avatar(ui.painter(), egui::pos2(rect.left() + 26.0, rect.center().y), 15.0, name);
-                ui.painter().text(
-                    egui::pos2(rect.left() + 52.0, rect.center().y),
-                    egui::Align2::LEFT_CENTER,
-                    name,
-                    egui::FontId::proportional(crate::ui::theme::T_BODY),
-                    p.text,
-                );
+                let desc = app.catalog.iter().find(|c| !c.cask && c.name == *name).map_or("", |c| c.desc.as_str());
+                let name_y = if desc.is_empty() { rect.center().y } else { rect.center().y - 9.0 };
+                let text = |y: f32, text: &str, size: f32, color: Color32| {
+                    // room on the right for the button and the status
+                    let mut job = LayoutJob::simple_singleline(text.to_owned(), FontId::proportional(size), color);
+                    job.wrap = egui::text::TextWrapping::truncate_at_width((rect.width() - 52.0 - 260.0).max(10.0));
+                    let g = ui.painter().layout_job(job);
+                    ui.painter().galley(egui::pos2(rect.left() + 52.0, y - g.size().y / 2.0), g, color);
+                };
+                text(name_y, name, theme::T_BODY, p.text);
+                if !desc.is_empty() {
+                    text(rect.center().y + 10.0, desc, theme::T_SECONDARY, p.weak);
+                }
                 let color = status_color(&p, status);
                 let g = ui.painter().layout_no_wrap(format!("● {}", status_label(status)), egui::FontId::proportional(crate::ui::theme::T_SECONDARY), color);
                 let b = egui::Rect::from_center_size(egui::pos2(rect.right() - 14.0 - g.size().x / 2.0 - 8.0, rect.center().y), g.size() + vec2(16.0, 6.0));
                 ui.painter().rect_filled(b, theme::R_PILL, theme::tint(color, 0.14));
                 ui.painter().galley(b.center() - g.size() / 2.0, g, color);
                 widgets::focus_ring(ui, &r, rect, &p);
+                if let Some((label, verb)) = quick_action(status) {
+                    let at = egui::Rect::from_min_max(rect.min, egui::pos2(b.left() - theme::S3, rect.bottom()));
+                    // a detached child: the button must not move the list's cursor
+                    let mut row = ui.new_child(egui::UiBuilder::new().id_salt(name).max_rect(at).layout(egui::Layout::right_to_left(egui::Align::Center)));
+                    row.add_enabled_ui(!app.busy, |ui| {
+                        let button = widgets::button(ui, label, Btn::Secondary);
+                        let about = format!("{label} {name}");
+                        button.widget_info(|| WidgetInfo::labeled(WidgetType::Button, !app.busy, &about));
+                        if button.clicked() {
+                            out.push(Intent::ServiceAction(verb, name.clone()));
+                        }
+                    });
+                }
             }
             let label = format!("{name}, {}", status_label(status));
             r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));

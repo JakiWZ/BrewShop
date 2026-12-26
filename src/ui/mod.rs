@@ -830,6 +830,19 @@ mod tests {
     }
 
     #[test]
+    fn a_service_row_says_what_it_is_and_offers_start_or_stop() {
+        let mut a = populated();
+        a.catalog.push(pkg("redis", false));
+        a.services = vec![("redis".into(), "none".into(), false), ("tailscale".into(), "started".into(), false), ("odd".into(), "?".into(), false)];
+        a.apply(Intent::Section(Section::Services));
+        let text = frame_info(&mut a, 1100.0).0;
+        assert!(text.contains("redis description"), "{text}");
+        let n = nodes(&mut a);
+        let buttons: Vec<&str> = n.iter().map(|x| x.1.as_str()).filter(|l| l.starts_with("Avvia") || l.starts_with("Ferma")).collect();
+        assert_eq!(buttons, ["Avvia redis", "Ferma tailscale"], "an unknown state promotes nothing");
+    }
+
+    #[test]
     fn rows_of_cards_are_one_gap_apart() {
         let mut a = populated();
         a.catalog = (0..9).map(|i| pkg(&format!("card{i}"), true)).collect();
