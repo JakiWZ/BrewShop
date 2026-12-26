@@ -73,7 +73,7 @@ Nei dettagli di un pacchetto installato, menu «…» > **Reinstalla**: scarica 
 La stella a destra di ogni riga aggiunge o toglie l'app dai preferiti. Il nome dei preferiti è colorato.
 
 ### Bloccare gli aggiornamenti (solo strumenti)
-Nei dettagli, **Blocca aggiornamenti** impedisce che un programma cambi versione. **Sblocca aggiornamenti** lo ripristina.
+Nei dettagli, dal menu **…**, **Blocca aggiornamenti** impedisce che un programma cambi versione. **Sblocca aggiornamenti** lo ripristina.
 
 ### Servizi
 In **Servizi** scegli un servizio e usa **Avvia**, **Ferma** o **Riavvia**. Hanno effetto subito. I servizi di sistema (root) chiedono la password di amministratore.

@@ -13,9 +13,9 @@ const TWO_COLUMN_W: f32 = 560.0;
 /// Room kept on the right of the header for a single inline action button ("Sblocca aggiornamenti" is the widest).
 const ACTION_RESERVE: f32 = 190.0;
 
-/// How many main-action buttons the package has right now (the same rule as before: Installa, Aggiorna, Blocca/Sblocca).
-fn action_count(pkg: &Pkg, installed: bool, outdated: bool) -> usize {
-    if !installed { 1 } else { outdated as usize + (!pkg.cask) as usize }
+/// How many controls the action area has: Installa, or the "…" menu plus Aggiorna when there is an update.
+fn action_count(installed: bool, outdated: bool) -> usize {
+    1 + (installed && outdated) as usize
 }
 
 /// The main actions; every button pushes exactly the Intent it always did.
@@ -50,18 +50,6 @@ fn actions(ui: &mut egui::Ui, app: &App, pkg: &Pkg, installed: bool, outdated: b
             {
                 out.push(Intent::Action("upgrade"));
             }
-            if !pkg.cask {
-                let pinned = app.pinned.contains(&pkg.name);
-                if widgets::button(
-                    ui,
-                    if pinned { t("Sblocca aggiornamenti", "Unpin updates") } else { t("Blocca aggiornamenti", "Pin (block updates)") },
-                    Btn::Secondary,
-                )
-                .clicked()
-                {
-                    out.push(Intent::Action(if pinned { "unpin" } else { "pin" }));
-                }
-            }
             ui.menu_button("…", |ui| {
                 let again = ui
                     .add_enabled(!app.offline(), egui::Button::new(t("Reinstalla", "Reinstall")))
@@ -69,6 +57,14 @@ fn actions(ui: &mut egui::Ui, app: &App, pkg: &Pkg, installed: bool, outdated: b
                 if again.on_disabled_hover_text(super::offline_tip()).clicked() {
                     out.push(Intent::Action("reinstall"));
                     ui.close();
+                }
+                if !pkg.cask {
+                    let pinned = app.pinned.contains(&pkg.name);
+                    if ui.button(if pinned { t("Sblocca aggiornamenti", "Unpin updates") } else { t("Blocca aggiornamenti", "Pin (block updates)") }).clicked()
+                    {
+                        out.push(Intent::Action(if pinned { "unpin" } else { "pin" }));
+                        ui.close();
+                    }
                 }
                 if !pkg.homepage.is_empty() && ui.button(t("Apri sito web", "Open website")).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(&pkg.homepage));
@@ -95,7 +91,7 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     let (installed, outdated) = (app.installed.contains(&k), app.outdated.contains(&k));
     egui::ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         let panel_w = ui.available_width();
-        let n = action_count(pkg, installed, outdated);
+        let n = action_count(installed, outdated);
         // one button fits beside the header when the panel itself is wide enough; otherwise the actions get their own row
         let inline = n == 1 && panel_w >= INLINE_ACTION_W;
         ui.horizontal_top(|ui| {
@@ -156,7 +152,7 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
                 }
             });
         });
-        if !inline && n > 0 {
+        if !inline {
             ui.add_space(theme::S2);
             ui.horizontal_wrapped(|ui| actions(ui, app, pkg, installed, outdated, out));
         }
@@ -484,14 +480,10 @@ mod tests {
     }
 
     #[test]
-    fn the_action_count_follows_the_old_rule() {
-        let formula = Pkg { name: "wget".into(), ..Default::default() };
-        let cask = Pkg { name: "firefox".into(), cask: true, ..Default::default() };
-        assert_eq!(action_count(&formula, false, false), 1);
-        assert_eq!(action_count(&cask, false, false), 1);
-        assert_eq!(action_count(&formula, true, false), 1, "pin only");
-        assert_eq!(action_count(&formula, true, true), 2, "upgrade + pin");
-        assert_eq!(action_count(&cask, true, true), 1, "upgrade only");
-        assert_eq!(action_count(&cask, true, false), 0, "an installed, current cask has no main action");
+    fn the_action_area_holds_install_or_the_menu_plus_an_update() {
+        assert_eq!(action_count(false, false), 1);
+        assert_eq!(action_count(false, true), 1, "nothing to update before installing");
+        assert_eq!(action_count(true, false), 1, "the menu alone");
+        assert_eq!(action_count(true, true), 2);
     }
 }

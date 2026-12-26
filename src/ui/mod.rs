@@ -669,7 +669,36 @@ mod tests {
         assert!(t.contains("Installa") && !t.contains("Zona pericolosa"), "{t}");
         a.selected = Some(1); // installed, outdated and pinned in the fixture
         let (t, _) = frame_info(&mut a, 1280.0);
-        assert!(t.contains("Aggiorna") && t.contains("Sblocca aggiornamenti"), "{t}");
+        assert!(t.contains("Aggiorna") && t.lines().any(|l| l == "…") && !t.contains("Sblocca aggiornamenti"), "pin lives in the menu: {t}");
+    }
+
+    #[test]
+    fn pinning_is_in_the_detail_menu_for_tools() {
+        let mut a = populated();
+        (a.selected, a.detail_open) = (Some(1), true); // an installed, pinned formula
+        let ctx = egui::Context::default();
+        theme::install(&ctx, ThemePref::Light);
+        let mut step = |events| {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0)));
+            let mut o = ctx.run_ui(egui::RawInput { screen_rect, events, ..Default::default() }, |ui| {
+                render(&mut a, ui);
+            });
+            o.textures_delta.clear();
+            o.shapes
+        };
+        step(vec![]);
+        let at = step(vec![])
+            .iter()
+            .find_map(|c| match &c.shape {
+                egui::epaint::Shape::Text(t) if t.galley.text() == "…" => Some(t.visual_bounding_rect().center()),
+                _ => None,
+            })
+            .expect("menu button");
+        let click = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        step(vec![egui::Event::PointerMoved(at), click(true)]);
+        step(vec![click(false)]);
+        let open = texts(&step(vec![]));
+        assert!(open.contains("Sblocca aggiornamenti"), "{open}");
     }
 
     #[test]
@@ -722,7 +751,7 @@ mod tests {
             });
             o.textures_delta.clear();
             let t = texts(&o.shapes);
-            for needle in ["pkg1", "Strumento", "Aggiornabile", "Bloccato", "v1.0", "Aggiorna", "Sblocca aggiornamenti", "Zona pericolosa"] {
+            for needle in ["pkg1", "Strumento", "Aggiornabile", "Bloccato", "v1.0", "Aggiorna", "…", "Zona pericolosa"] {
                 assert!(t.contains(needle), "{needle} missing at {w} dark={dark}: {t}");
             }
         }

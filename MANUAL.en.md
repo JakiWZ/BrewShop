@@ -73,7 +73,7 @@ In the details of an installed package, "…" menu > **Reinstall**: downloads an
 The star at the right of each row adds the app to your favourites or removes it. Favourite names are coloured.
 
 ### Pin (tools only)
-In the details, **Pin (block updates)** keeps a program at its version. **Unpin updates** undoes it.
+In the details, **Pin (block updates)** in the **…** menu keeps a program at its version. **Unpin updates** undoes it.
 
 ### Services
 In **Services** pick a service and use **Start**, **Stop** or **Restart**. They take effect at once. System services (root) ask for the administrator password.
