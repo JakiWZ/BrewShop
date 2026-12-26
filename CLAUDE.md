@@ -5,3 +5,4 @@
 - Chiudi BrewShop (`osascript -e 'quit app "BrewShop"'`) prima di lanciare `install.sh`, invece di lanciarlo con l'app aperta: si rifiuta e va rilanciato.
 - Prima di dare un numero all'utente, controlla con un secondo metodo cosa entra nel totale e nel filtro (casi assegnati d'ufficio, pacchetti disabilitati), invece di riportare il primo conteggio.
 - Installa le build locali con `git config brewshop.signid` impostato invece che firmate ad-hoc: il permesso Accesso completo al disco è legato alla firma e si perde a ogni build.
+- Prima di proporre una modifica all'interfaccia, leggi il codice che decide quel comportamento e cerca nel CHECKPOINT.md se è già stata decisa, invece di giudicare dal solo screenshot.
