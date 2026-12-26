@@ -790,6 +790,45 @@ mod tests {
         }
     }
 
+    /// (role, label) of every accessibility node of a frame.
+    fn nodes(app: &mut App) -> Vec<(egui::accesskit::Role, String)> {
+        let ctx = egui::Context::default();
+        theme::install(&ctx, ThemePref::Light);
+        ctx.enable_accesskit();
+        let mut found = vec![];
+        for _ in 0..2 {
+            let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 800.0))), ..Default::default() };
+            let mut o = ctx.run_ui(raw, |ui| {
+                render(app, ui);
+            });
+            o.textures_delta.clear();
+            if let Some(u) = o.platform_output.accesskit_update {
+                found = u.nodes.iter().map(|(_, n)| (n.role(), n.label().unwrap_or_default().to_string())).collect();
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn voiceover_hears_cards_as_buttons_and_tabs_as_radio_buttons() {
+        use egui::accesskit::Role;
+        let mut a = populated();
+        a.apply(Intent::Section(Section::Installed));
+        a.apply(Intent::SetTab(Tab::Installed));
+        let n = nodes(&mut a);
+        let role = |start: &str| n.iter().find(|x| x.1.starts_with(start)).unwrap_or_else(|| panic!("{start}: {n:?}")).0;
+        assert_eq!(role("pkg3"), Role::Button);
+        assert_eq!(role("Le mie app"), Role::RadioButton);
+        assert_eq!(role("Tutti"), Role::RadioButton);
+        // "…" and the star say which package they act on
+        for label in ["Aggiungi pkg3 ai preferiti", "Altre azioni per pkg3"] {
+            assert_eq!(role(label), Role::Button, "{label}");
+        }
+        a.apply(Intent::Section(Section::Services));
+        let n = nodes(&mut a);
+        assert!(n.iter().any(|x| x.0 == Role::Button && x.1.starts_with("redis")), "{n:?}");
+    }
+
     #[test]
     fn rows_of_cards_are_one_gap_apart() {
         let mut a = populated();

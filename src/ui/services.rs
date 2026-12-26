@@ -79,7 +79,7 @@ pub fn list(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
                 widgets::focus_ring(ui, &r, rect, &p);
             }
             let label = format!("{name}, {}", status_label(status));
-            r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &label));
+            r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
             if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
                 out.push(Intent::SelectService(name.clone()));
             }

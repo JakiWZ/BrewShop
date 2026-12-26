@@ -233,7 +233,7 @@ pub fn segmented(ui: &mut Ui, options: &[&str], selected: usize) -> Option<usize
             let g = ui.painter().layout_no_wrap(label.to_string(), font.clone(), p.text);
             let (rect, r) = ui.allocate_exact_size(vec2(g.size().x + 28.0, 28.0), Sense::click());
             let r = r.on_hover_cursor(CursorIcon::PointingHand);
-            r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, i == selected, label));
+            r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, i == selected, label));
             let (fill, text) =
                 if i == selected { (p.accent, theme::on_accent(&p)) } else { (if r.hovered() { theme::tint(p.text, 0.07) } else { p.control }, p.text) };
             let n = options.len();
@@ -299,7 +299,7 @@ pub fn chip(ui: &mut Ui, text: &str, selected: bool) -> Response {
         ui.painter().galley(rect.center() - galley.size() / 2.0, galley, color);
         focus_ring(ui, &r, rect, &p);
     }
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, text));
+    r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, selected, text));
     r.on_hover_cursor(CursorIcon::PointingHand)
 }
 

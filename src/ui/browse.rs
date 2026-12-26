@@ -484,7 +484,7 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     };
     let risk = risk.map_or_else(String::new, |(text, _)| format!(", {}", text.to_lowercase()));
     let label = format!("{}{state}{risk}", pkg.name);
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, app.selected == Some(i), &label));
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
     if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         out.push(Intent::Select(i));
     }
@@ -549,7 +549,7 @@ fn row(ui: &mut egui::Ui, app: &App, i: usize, p: &Palette, out: &mut Vec<Intent
         widgets::focus_ring(ui, &r, inner, p);
     }
     let label = format!("{}{}", pkg.name, t(", aggiornabile", ", update available"));
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, selected, &label));
+    r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &label));
     if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         out.push(Intent::Select(i));
     }
@@ -563,41 +563,46 @@ fn row_controls(ui: &mut egui::Ui, app: &App, i: usize, inner: egui::Rect, out: 
     let fav = app.favorites.contains(&App::key(pkg));
     let rect = inner.shrink2(vec2(6.0, 4.0));
     let star = |ui: &mut egui::Ui, out: &mut Vec<Intent>| {
+        // the name tells the stars of a page apart for VoiceOver
+        let name = shown_name(pkg);
         let (icon, tip) = if fav {
-            (Icon::StarFilled, t("Rimuovi dai preferiti", "Remove from favourites"))
+            (Icon::StarFilled, crate::tf!("Rimuovi {name} dai preferiti", "Remove {name} from favourites"))
         } else {
-            (Icon::Star, t("Aggiungi ai preferiti", "Add to favourites"))
+            (Icon::Star, crate::tf!("Aggiungi {name} ai preferiti", "Add {name} to favourites"))
         };
-        if widgets::icon_button(ui, icon, tip).clicked() {
+        if widgets::icon_button(ui, icon, &tip).clicked() {
             out.push(Intent::ToggleFavorite(i));
         }
     };
     let menu = |ui: &mut egui::Ui, out: &mut Vec<Intent>, label: &str| {
         widgets::ghost(ui.style_mut());
-        ui.menu_button(label, |ui| {
-            if ui.button(t("Dettagli", "Details")).clicked() {
-                out.push(Intent::Select(i));
-                ui.close();
-            }
-            if !pkg.homepage.is_empty() && ui.button(t("Apri sito web", "Open website")).clicked() {
-                ui.ctx().open_url(egui::OpenUrl::new_tab(&pkg.homepage));
-                ui.close();
-            }
-            if section == Section::Updates
-                && ui
-                    .button(t("Ignora questa versione", "Ignore this version"))
-                    .on_hover_text(t(
-                        "Sparisce dagli aggiornamenti finché non esce una versione più nuova",
-                        "It leaves the updates until a newer version is out",
-                    ))
-                    .clicked()
-            {
-                out.push(Intent::IgnoreUpdate(i));
-                ui.close();
-            }
-        })
-        .response
-        .on_hover_text(t("Altre azioni", "More actions"));
+        let r = ui
+            .menu_button(label, |ui| {
+                if ui.button(t("Dettagli", "Details")).clicked() {
+                    out.push(Intent::Select(i));
+                    ui.close();
+                }
+                if !pkg.homepage.is_empty() && ui.button(t("Apri sito web", "Open website")).clicked() {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(&pkg.homepage));
+                    ui.close();
+                }
+                if section == Section::Updates
+                    && ui
+                        .button(t("Ignora questa versione", "Ignore this version"))
+                        .on_hover_text(t(
+                            "Sparisce dagli aggiornamenti finché non esce una versione più nuova",
+                            "It leaves the updates until a newer version is out",
+                        ))
+                        .clicked()
+                {
+                    out.push(Intent::IgnoreUpdate(i));
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_text(t("Altre azioni", "More actions"));
+        let about = crate::tf!("Altre azioni per {}", "More actions for {}", shown_name(pkg));
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, true, &about));
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
         if section != Section::Browse {

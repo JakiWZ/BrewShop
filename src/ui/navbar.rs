@@ -56,7 +56,7 @@ fn item(ui: &mut egui::Ui, it: &Item, named: bool, active: bool, p: &Palette) ->
         Some((n, _)) => format!("{}, {n}", it.label),
         None => it.label.to_string(),
     };
-    r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, active, &label));
+    r.widget_info(|| WidgetInfo::selected(WidgetType::RadioButton, true, active, &label));
     r.on_hover_cursor(CursorIcon::PointingHand).on_hover_text(label)
 }
 
