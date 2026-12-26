@@ -13,10 +13,11 @@ struct Item {
     badge: Option<(usize, bool)>, // (count, shown next to the name; otherwise only in the tooltip)
 }
 
-/// Fills and icon colour of a bar entry: neutral greys only, the accent stays for focus.
-fn active_wash(p: &Palette) -> egui::Color32 {
-    theme::tint(p.text, 0.09)
-}
+/// Padding between a pill's edge and its entries.
+const PILL_PAD: f32 = 3.0;
+const PILL_H: f32 = theme::CONTROL_H + 2.0 * PILL_PAD;
+/// Gap between entries of a pill.
+const GAP: f32 = 2.0;
 
 fn hover_wash(p: &Palette) -> egui::Color32 {
     theme::tint(p.text, 0.05)
@@ -27,28 +28,47 @@ fn idle_icon(p: &Palette) -> egui::Color32 {
 }
 
 /// A bar entry: icon and, when `named`, its name; the full name and count are always in the tooltip and the accessibility label.
-fn item(ui: &mut egui::Ui, it: &Item, named: bool, active: bool, p: &Palette) -> egui::Response {
-    let text = match it.badge {
+fn item_text(it: &Item) -> String {
+    match it.badge {
         Some((n, true)) if n > 0 => format!("{} ({n})", it.label),
         _ => it.label.to_string(),
-    };
-    let g = named.then(|| ui.painter().layout_no_wrap(text, FontId::proportional(theme::T_BODY), p.text));
+    }
+}
+
+fn item_width(ui: &egui::Ui, it: &Item, p: &Palette) -> f32 {
+    10.0 + 18.0 + 6.0 + ui.painter().layout_no_wrap(item_text(it), FontId::proportional(theme::T_BODY), p.text).size().x + 10.0
+}
+
+/// The capsule behind a group of entries, and the area where they go.
+fn pill(ui: &mut egui::Ui, rect: egui::Rect, p: &Palette, add: impl FnOnce(&mut egui::Ui)) {
+    ui.painter().rect_filled(rect, theme::R_PILL, p.card);
+    ui.painter().rect_stroke(rect, theme::R_PILL, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+    let inside = egui::UiBuilder::new().max_rect(rect.shrink(PILL_PAD)).layout(egui::Layout::left_to_right(Align::Center));
+    let mut ui = ui.new_child(inside);
+    ui.spacing_mut().item_spacing.x = GAP;
+    add(&mut ui);
+}
+
+fn item(ui: &mut egui::Ui, it: &Item, named: bool, active: bool, p: &Palette) -> egui::Response {
+    let g = named.then(|| ui.painter().layout_no_wrap(item_text(it), FontId::proportional(theme::T_BODY), p.text));
     let w = g.as_ref().map_or(theme::CONTROL_H, |g| 10.0 + 18.0 + 6.0 + g.size().x + 10.0);
     let (rect, r) = ui.allocate_exact_size(vec2(w, theme::CONTROL_H), Sense::click());
     if ui.is_rect_visible(rect) {
         let fill = if active {
-            active_wash(p)
+            p.accent
         } else if r.hovered() {
             hover_wash(p)
         } else {
             egui::Color32::TRANSPARENT
         };
-        ui.painter().rect_filled(rect, theme::R_CONTROL, fill);
+        ui.painter().rect_filled(rect, theme::R_PILL, fill);
         let x = if named { rect.left() + 19.0 } else { rect.center().x };
         let icon_rect = egui::Rect::from_center_size(egui::pos2(x, rect.center().y), vec2(18.0, 18.0));
-        icons::paint(ui.painter(), icon_rect, it.icon, if active { p.text } else { idle_icon(p) });
+        let on_fill = theme::on_accent(p);
+        icons::paint(ui.painter(), icon_rect, it.icon, if active { on_fill } else { idle_icon(p) });
         if let Some(g) = g {
-            ui.painter().galley(egui::pos2(rect.left() + 34.0, rect.center().y - g.size().y / 2.0), g, p.text);
+            let at = egui::pos2(rect.left() + 34.0, rect.center().y - g.size().y / 2.0);
+            ui.painter().galley_with_override_text_color(at, g, if active { on_fill } else { p.text });
         }
         widgets::focus_ring(ui, &r, rect, p);
     }
@@ -65,7 +85,7 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     // the native traffic lights and window drag live in the top strip: the entries start below it
     let margin = Margin { left: theme::S3 as i8, right: theme::S3 as i8, top: theme::TITLEBAR_H as i8, bottom: theme::S2 as i8 };
     let panel = egui::Panel::top("navbar")
-        .exact_size(theme::TITLEBAR_H + theme::CONTROL_H + theme::S2)
+        .exact_size(theme::TITLEBAR_H + PILL_H + theme::S2)
         .resizable(false)
         .show_separator_line(false)
         .frame(egui::Frame::new().fill(p.bar).inner_margin(margin).stroke(Stroke::NONE))
@@ -89,28 +109,32 @@ pub fn show(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
                     badge: Some((app.services.len(), false)),
                 });
             }
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 2.0;
-                icons::show(ui, Icon::Package, 20.0, p.text);
-                ui.add_space(theme::S2);
+            let area = ui.available_rect_before_wrap();
+            let row = |x: f32, w: f32| egui::Rect::from_min_size(egui::pos2(x, area.top()), vec2(w, PILL_H));
+            // Guide, Log, Settings and the catalog dot
+            let util_w = 3.0 * theme::CONTROL_H + 10.0 + 3.0 * GAP + 2.0 * PILL_PAD + theme::S2;
+            let util = row(area.right() - util_w, util_w);
+            let main_w: f32 = items.iter().map(|it| item_width(ui, it, &p)).sum::<f32>() + GAP * (items.len() - 1) as f32 + 2.0 * PILL_PAD;
+            // centred in the window; a narrow one pushes it left rather than under the other pill
+            let x = (area.center().x - main_w / 2.0).min(util.left() - theme::S2 - main_w).max(area.left());
+            pill(ui, row(x, main_w), &p, |ui| {
                 for it in &items {
                     if item(ui, it, true, active == it.section, &p).clicked() {
                         out.push(Intent::Section(it.section));
                     }
                 }
-                ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    // right to left: each entry sits before the previous one
-                    for (section, label, icon) in [
-                        (Section::Settings, t("Impostazioni", "Settings"), Icon::Settings),
-                        (Section::Log, "Log", Icon::Log),
-                        (Section::Help, t("Guida", "Guide"), Icon::Info),
-                    ] {
-                        if item(ui, &Item { section, label, icon, badge: None }, false, active == section, &p).clicked() {
-                            out.push(Intent::Section(section));
-                        }
+            });
+            pill(ui, util, &p, |ui| {
+                for (section, label, icon) in [
+                    (Section::Help, t("Guida", "Guide"), Icon::Info),
+                    (Section::Log, "Log", Icon::Log),
+                    (Section::Settings, t("Impostazioni", "Settings"), Icon::Settings),
+                ] {
+                    if item(ui, &Item { section, label, icon, badge: None }, false, active == section, &p).clicked() {
+                        out.push(Intent::Section(section));
                     }
-                    status_dot(ui, app, &p);
-                });
+                }
+                status_dot(ui, app, &p);
             });
         });
     // a hairline between the bar and the page
@@ -152,16 +176,15 @@ mod tests {
     use crate::ui::theme::{DARK, LIGHT, contrast, over};
 
     #[test]
-    fn bar_entries_stay_readable_on_their_neutral_fills() {
+    fn pill_entries_stay_readable_idle_hovered_and_active() {
         for p in [LIGHT, DARK] {
-            let (active, hover) = (over(p.bar, active_wash(&p)), over(p.bar, hover_wash(&p)));
-            for fill in [active, hover] {
-                assert!(contrast(p.text, fill) >= 3.0, "active icon on {fill:?}");
+            let hover = over(p.card, hover_wash(&p));
+            for fill in [p.card, hover] {
                 assert!(contrast(idle_icon(&p), fill) >= 3.0, "idle icon on {fill:?}");
+                assert!(contrast(p.text, fill) >= 4.5, "name on {fill:?}");
             }
-            assert!(contrast(idle_icon(&p), p.bar) >= 3.0, "idle icon");
-            assert!(contrast(p.text, p.bar) >= 3.0, "updates mark");
-            assert!(contrast(active, p.bar) >= 1.1, "the active entry must differ from the bar: {active:?}");
+            assert!(contrast(theme::on_accent(&p), p.accent) >= 4.5, "active name");
+            assert!(contrast(p.accent, p.card) >= 3.0, "the active entry must differ from the pill");
         }
     }
 }
