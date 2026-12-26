@@ -98,26 +98,26 @@ pub fn page(ui: &mut egui::Ui, app: &App, vis: &[usize], out: &mut Vec<Intent>) 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if section == Section::Updates {
                 // brew upgrade refreshes the index itself when it is stale, so a stale outdated list is fine
-                let label = match app.upgradable().count() {
-                    0 => t("Aggiorna tutto", "Update all").to_string(),
-                    n => crate::tf!("Aggiorna tutto ({n})", "Update all ({n})"),
-                };
-                ui.add_enabled_ui(!app.busy && !app.offline(), |ui| {
-                    let r = widgets::button(ui, &label, Btn::Primary).on_disabled_hover_text(super::offline_tip());
-                    if r.clicked() {
-                        out.push(Intent::UpgradeAll);
-                    }
-                    if !app.picked.is_empty()
-                        && widgets::button(ui, &crate::tf!("Aggiorna selezionati ({})", "Update selected ({})", app.picked.len()), Btn::Secondary).clicked()
-                    {
-                        out.push(Intent::UpgradeSelected);
-                    }
-                    // built only while hovered
-                    r.on_hover_ui(|ui| {
-                        ui.set_max_width(320.0);
-                        ui.label(upgrade_hint(section, vis.len(), scope));
+                let n = app.upgradable().count();
+                if n > 0 {
+                    ui.add_enabled_ui(!app.busy && !app.offline(), |ui| {
+                        let r = widgets::button(ui, &crate::tf!("Aggiorna tutto ({n})", "Update all ({n})"), Btn::Primary)
+                            .on_disabled_hover_text(super::offline_tip());
+                        if r.clicked() {
+                            out.push(Intent::UpgradeAll);
+                        }
+                        if !app.picked.is_empty()
+                            && widgets::button(ui, &crate::tf!("Aggiorna selezionati ({})", "Update selected ({})", app.picked.len()), Btn::Secondary).clicked()
+                        {
+                            out.push(Intent::UpgradeSelected);
+                        }
+                        // built only while hovered
+                        r.on_hover_ui(|ui| {
+                            ui.set_max_width(320.0);
+                            ui.label(upgrade_hint(section, vis.len(), scope));
+                        });
                     });
-                });
+                }
             } else if section == Section::Installed {
                 let sorts = [(false, t("Ordina per nome", "Sort by name")), (true, t("Nome (Z-A)", "Name (Z-A)"))];
                 egui::ComboBox::from_id_salt("sort").selected_text(sorts[app.sort_desc as usize].1).show_ui(ui, |ui| {

@@ -630,7 +630,7 @@ mod tests {
         a.outdated.clear();
         a.apply(Intent::Section(Section::Updates));
         let t = frame_info(&mut a, 1280.0).0;
-        assert!(t.contains("Tutto aggiornato") && t.contains("Aggiorna tutto") && !t.contains("Aggiorna tutto ("), "{t}");
+        assert!(t.contains("Tutto aggiornato") && !t.contains("Aggiorna tutto"), "no button with nothing to upgrade: {t}");
     }
 
     #[test]
