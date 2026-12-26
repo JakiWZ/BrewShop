@@ -879,8 +879,6 @@ mod tests {
         a.installed = [(true, "firefox"), (false, "wget"), (false, "openssl"), (false, "oldlib")].map(|(c, n)| (c, n.to_string())).into();
         a.leaves = ["wget".to_string()].into();
         a.outdated.clear();
-        let home = frame_info(&mut a, 1100.0).0;
-        assert!(home.contains("Le tue app\n3\n"), "{home}");
         a.apply(Intent::Section(Section::Installed));
         let mine = frame_info(&mut a, 1100.0).0;
         assert!(mine.contains("Installati da te (3)") && mine.contains("3 pacchetti") && !mine.contains("openssl"), "{mine}");
@@ -890,6 +888,20 @@ mod tests {
         a.apply(Intent::Section(Section::Browse));
         a.apply(Intent::Section(Section::Installed));
         assert_eq!(a.tab, Tab::Installed, "the choice is remembered");
+    }
+
+    #[test]
+    fn discover_offers_categories_and_names_the_ranking_only_when_it_has_one() {
+        let mut a = populated();
+        let plain = frame_info(&mut a, 1100.0).0;
+        assert!(!plain.contains("I più installati"), "no data, no claim: {plain}");
+        assert!(plain.contains("Sviluppo") && plain.contains("Giochi") && !plain.contains("Le tue app"), "{plain}");
+        a.catalog[5].installs = 10;
+        a.vis_cache = None;
+        let ranked = frame_info(&mut a, 1100.0).0;
+        assert!(ranked.contains("I più installati") && ranked.find("pkg5") < ranked.find("pkg0"), "{ranked}");
+        a.apply(Intent::SetCategory(Some(crate::category::Category::Games)));
+        assert!(!frame_info(&mut a, 1100.0).0.contains("I più installati"), "a category is not the home page");
     }
 
     #[test]

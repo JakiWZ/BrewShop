@@ -4,6 +4,7 @@ use super::widgets::{self, Btn};
 use super::{banners, risk_label, search_id};
 use crate::app::{App, Content, Intent, Kind, Section, Shelf, ShelfKind, Tab};
 use crate::catalog::{Level, Pkg};
+use crate::category::Category;
 use crate::i18n::t;
 use eframe::egui::{self, CursorIcon, FontId, RichText, Sense, WidgetInfo, WidgetType, pos2, text::LayoutJob, vec2};
 
@@ -155,11 +156,18 @@ pub fn page(ui: &mut egui::Ui, app: &App, vis: &[usize], out: &mut Vec<Intent>) 
     if chips {
         ui.horizontal_wrapped(|ui| {
             if section == Section::Browse {
-                if widgets::chip(ui, t("Tutti", "All"), !app.fav_only).clicked() {
+                if widgets::chip(ui, t("Tutti", "All"), !app.fav_only && app.cat.is_none()).clicked() {
                     out.push(Intent::SetFavOnly(false));
+                    out.push(Intent::SetCategory(None));
                 }
                 if widgets::chip(ui, &crate::tf!("Preferiti ({})", "Favourites ({})", app.favorites.len()), app.fav_only).clicked() {
                     out.push(Intent::SetFavOnly(true));
+                }
+                for c in Category::ALL {
+                    let on = app.cat == Some(c);
+                    if widgets::chip(ui, c.label(), on).clicked() {
+                        out.push(Intent::SetCategory((!on).then_some(c)));
+                    }
                 }
             }
             if section == Section::Installed {
@@ -187,6 +195,18 @@ pub fn page(ui: &mut egui::Ui, app: &App, vis: &[usize], out: &mut Vec<Intent>) 
         });
     }
     banners(ui, app, out);
+    let home = section == Section::Browse && app.query.is_empty() && app.cat.is_none() && !app.fav_only;
+    if home {
+        highlights(ui, app, out);
+        // only when there is something to rank by
+        if app.catalog.iter().any(|p| p.installs > 0) {
+            ui.add_space(theme::S2);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(t("I più installati", "Most installed")).size(theme::T_BODY).strong().family(theme::medium()));
+                ui.label(RichText::new(t("ultimi 30 giorni", "last 30 days")).size(theme::T_SECONDARY).color(p.weak));
+            });
+        }
+    }
     ui.add_space(theme::S1);
     match app.content(vis.len()) {
         Content::List if section == Section::Updates => list(ui, app, vis, &p, out),
@@ -321,12 +341,9 @@ fn cards(ui: &mut egui::Ui, app: &App, vis: &[usize], p: &Palette, out: &mut Vec
         return;
     }
     area.show(ui, |ui| {
-        if app.tab == Tab::Browse {
-            highlights(ui, app, out);
-        }
         let cols = columns(ui.available_width());
         for (n, shelf) in shelves.iter().enumerate() {
-            shelf_header(ui, shelf, app.tab == Tab::Browse, out);
+            shelf_header(ui, shelf);
             for ids in shelf.items.chunks(cols) {
                 card_row(ui, app, n, ids, cols, p, out);
             }
@@ -362,33 +379,19 @@ fn highlights(ui: &mut egui::Ui, app: &App, out: &mut Vec<Intent>) {
     }
 }
 
-fn shelf_header(ui: &mut egui::Ui, shelf: &Shelf, home: bool, out: &mut Vec<Intent>) {
+fn shelf_header(ui: &mut egui::Ui, shelf: &Shelf) {
     ui.add_space(theme::S2);
     ui.horizontal(|ui| {
         let title = match shelf.kind {
-            ShelfKind::Mine => t("Le tue app", "Your apps"),
             ShelfKind::Review => t("Da controllare", "To check"),
             ShelfKind::Category(c) => c.label(),
         };
         ui.label(RichText::new(title).size(theme::T_BODY).strong().family(crate::ui::theme::medium()));
-        let more = match shelf.kind {
-            ShelfKind::Mine => Some(Intent::Section(Section::Installed)),
-            ShelfKind::Category(c) if home && shelf.total > shelf.items.len() => Some(Intent::SetCategory(Some(c))),
-            _ => None,
-        };
-        let count = RichText::new(shelf.total.to_string()).size(theme::T_SECONDARY).color(theme::of(ui).weak);
-        ui.label(count);
-        if let Some(intent) = more {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if widgets::button(ui, t("Vedi tutte", "See all"), Btn::Ghost).clicked() {
-                    out.push(intent);
-                }
-            });
-        }
+        ui.label(RichText::new(shelf.total.to_string()).size(theme::T_SECONDARY).color(theme::of(ui).weak));
     });
 }
 
-/// `shelf` tells apart the two cards of a package the home page shows twice.
+/// `shelf` keeps the ids of the cards of different groups apart.
 fn card_row(ui: &mut egui::Ui, app: &App, shelf: usize, ids: &[usize], cols: usize, p: &Palette, out: &mut Vec<Intent>) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), card_h(app)), Sense::hover());
     let w = (rect.width() - theme::S3 * (cols - 1) as f32) / cols as f32;

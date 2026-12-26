@@ -1,4 +1,4 @@
-use crate::catalog::{CatalogOutcome, UreqSource, cache_dir, load_catalog};
+use crate::catalog::{CatalogOutcome, UreqSource, add_popularity, cache_dir, load_catalog};
 use crate::i18n::t;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
@@ -635,8 +635,18 @@ pub fn spawn_uses(runner: Arc<dyn BrewRunner>, tx: Sender<Msg>, name: String) {
 pub fn spawn_catalog(tx: Sender<Msg>, force: bool, have_data: bool) {
     std::thread::spawn(move || {
         // first load: put the cache on screen at once, whatever its age, then refresh behind it
-        let shown = !have_data && crate::catalog::cached_catalog(&cache_dir(), std::time::SystemTime::now()).is_some_and(|o| tx.send(Msg::Catalog(o)).is_ok());
-        let out = load_catalog(&cache_dir(), &UreqSource::new(), force, have_data || shown, std::time::SystemTime::now());
+        let source = UreqSource::new();
+        let shown = !have_data
+            && crate::catalog::cached_catalog(&cache_dir(), std::time::SystemTime::now()).is_some_and(|mut o| {
+                add_popularity(o.pkgs.as_deref_mut().unwrap_or_default(), &cache_dir(), None);
+                tx.send(Msg::Catalog(o)).is_ok()
+            });
+        let mut out = load_catalog(&cache_dir(), &source, force, have_data || shown, std::time::SystemTime::now());
+        if let Some(pkgs) = out.pkgs.as_deref_mut() {
+            // only just after a download: an old or offline catalog keeps the counts it already has
+            let fresh = out.status == crate::catalog::CatalogStatus::Fresh;
+            add_popularity(pkgs, &cache_dir(), fresh.then_some(&source as &dyn crate::catalog::CatalogSource));
+        }
         let _ = tx.send(Msg::Catalog(out));
     });
 }

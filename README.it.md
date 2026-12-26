@@ -8,7 +8,7 @@ Gratuita e open source (MIT). Scritta in Rust con [egui](https://github.com/emil
 
 ## Funzioni
 
-- **Scopri** le app a schede raggruppate per categoria (indovinata dalla descrizione), con in cima gli aggiornamenti e i pacchetti da controllare. Ci sono tutte le formule e i cask dell'API ufficiale di Homebrew. La ricerca guarda nome, titolo e descrizione e mette per primi i nomi esatti e quelli che iniziano con il testo cercato.
+- **Scopri** le app a schede, ordinate per installazioni degli ultimi 30 giorni, con un filtro per categoria (indovinata dalla descrizione) e in cima gli aggiornamenti e i pacchetti da controllare. Ci sono tutte le formule e i cask dell'API ufficiale di Homebrew. La ricerca guarda nome, titolo e descrizione e mette per primi i nomi esatti e quelli che iniziano con il testo cercato.
 - **Installa, aggiorna, reinstalla, disinstalla**, disinstalla con `--zap` (sposta anche i dati nel Cestino; serve una seconda conferma), blocca e sblocca le formule.
 - **Aggiornamenti come vuoi**: un pacchetto, una selezione con le caselle, o tutto. Una versione si può ignorare finché non ne esce una più nuova. Le app che si aggiornano da sole compaiono solo su richiesta e si aggiornano solo dopo una conferma.
 - **Annulla** un'operazione in corso; chiudendo la finestra durante un'operazione viene chiesta conferma.

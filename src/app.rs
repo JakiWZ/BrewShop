@@ -25,15 +25,10 @@ pub(crate) struct Shelf {
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub(crate) enum ShelfKind {
-    /// Installed apps, on the home page.
-    Mine,
     /// Installed packages that are unsafe or whose app is gone.
     Review,
     Category(Category),
 }
-
-/// Cards per group on the home page: two full rows of three, three of two.
-pub(crate) const PREVIEW: usize = 6;
 
 pub(crate) struct VisCache {
     key: VisKey,
@@ -632,8 +627,11 @@ impl App {
             .filter(|(_, p)| q.is_empty() || p.hay.contains(&q))
             .map(|(i, _)| i)
             .collect();
+        if self.tab == Tab::Browse {
+            v.sort_by_key(|&i| std::cmp::Reverse(self.catalog[i].installs)); // stable: unknown ones stay alphabetical
+        }
         if !q.is_empty() {
-            // stable: equal ranks keep the alphabetical order of the catalog
+            // stable: equal ranks keep the order above
             v.sort_by_cached_key(|&i| search_rank(&self.catalog[i], &q));
         }
         if self.tab == Tab::Browse {
@@ -665,52 +663,38 @@ impl App {
         self.missing.contains(&Self::key(p)) || !self.risks(p).is_empty()
     }
 
-    /// The home page of Scopri shows a few cards per category; Le mie app shows them all, what to check first.
+    /// Le mie app is grouped by category, what to check first. Scopri is one list, by popularity.
     fn shelves(&self, vis: &[usize]) -> Vec<Shelf> {
-        let home = self.tab == Tab::Browse && self.query.is_empty() && self.cat.is_none() && !self.fav_only;
-        let mine = matches!(self.tab, Tab::Installed | Tab::Leaves);
-        if !home && !mine {
+        if !matches!(self.tab, Tab::Installed | Tab::Leaves) {
             return vec![];
         }
         let mut order = vis.to_vec();
-        if mine && self.sort_desc {
+        if self.sort_desc {
             order.reverse();
         }
-        if home {
-            order.sort_by_key(|&i| !self.favorites.contains(&Self::key(&self.catalog[i])));
-        }
         let mut out = vec![];
-        let mut add = |kind, mut items: Vec<usize>, limit: usize| {
-            let total = items.len();
-            items.truncate(limit);
-            if total > 0 {
-                out.push(Shelf { kind, total, items });
+        let mut add = |kind, items: Vec<usize>| {
+            if !items.is_empty() {
+                out.push(Shelf { kind, total: items.len(), items });
             }
         };
-        if home {
-            let mut mine: Vec<usize> = order.iter().copied().filter(|&i| self.is_mine(&self.catalog[i])).collect();
-            mine.sort_by_key(|&i| !self.catalog[i].cask); // the apps a person opens, before the libraries under them
-            add(ShelfKind::Mine, mine, PREVIEW);
-        } else {
-            let (review, rest): (Vec<usize>, Vec<usize>) = order.iter().partition(|&&i| self.needs_review(&self.catalog[i]));
-            add(ShelfKind::Review, review, usize::MAX);
-            order = rest;
-        }
+        let (review, rest): (Vec<usize>, Vec<usize>) = order.iter().partition(|&&i| self.needs_review(&self.catalog[i]));
+        add(ShelfKind::Review, review);
         let mut by_category: std::collections::HashMap<Category, Vec<usize>> = Default::default();
-        for i in order {
+        for i in rest {
             by_category.entry(self.catalog[i].category).or_default().push(i);
         }
         for c in Category::ALL {
-            add(ShelfKind::Category(c), by_category.remove(&c).unwrap_or_default(), if home { PREVIEW } else { usize::MAX });
+            add(ShelfKind::Category(c), by_category.remove(&c).unwrap_or_default());
         }
         out
     }
 
-    /// The package indices in the order the page shows them (the home page's "Le tue app" repeats cards, so it is skipped).
+    /// The package indices in the order the page shows them.
     fn shown_order(&mut self) -> Vec<usize> {
         let vis = self.visible_cached();
         match self.vis_cache.as_ref().map(|c| &c.shelves).filter(|s| !s.is_empty()) {
-            Some(shelves) => shelves.iter().filter(|s| s.kind != ShelfKind::Mine).flat_map(|s| s.items.iter().copied()).collect(),
+            Some(shelves) => shelves.iter().flat_map(|s| s.items.iter().copied()).collect(),
             None => vis.to_vec(),
         }
     }
@@ -1735,34 +1719,26 @@ mod tests {
     }
 
     #[test]
-    fn the_home_page_shows_a_few_cards_per_category_with_favourites_first() {
+    fn discover_is_one_list_favourites_first_then_the_most_installed() {
         let mut a = app_with(&Arc::new(FakeRunner::new(vec![], vec![])));
-        let game = |n: usize| Pkg { cask: true, name: format!("g{n}"), desc: "A game".into(), ..Default::default() }.with_hay();
-        a.catalog = (0..10).map(game).collect();
-        a.catalog.push(Pkg { name: "a-lib".into(), ..Default::default() }.with_hay());
-        a.show_formulae = true;
-        a.installed = [(true, "g2".to_string()), (false, "a-lib".to_string())].into();
-        a.leaves = ["a-lib".to_string()].into(); // asked for, not a dependency
-        a.favorites = [(true, "g8".to_string())].into();
+        let game = |n: &str, installs| Pkg { cask: true, name: n.into(), desc: "A game".into(), installs, ..Default::default() }.with_hay();
+        a.catalog = vec![game("aaa", 0), game("bbb", 5), game("ccc", 900), game("ddd", 0), game("eee", 1)];
+        a.favorites = [(true, "ddd".to_string())].into();
         a.vis_cache = None;
-        a.visible_cached();
-        let shelves = a.vis_cache.as_ref().unwrap().shelves.clone();
-        assert_eq!(shelves[0], Shelf { kind: ShelfKind::Mine, total: 2, items: vec![2, 10] }, "apps before tools");
-        assert_eq!(shelves[1], Shelf { kind: ShelfKind::Category(Category::Games), total: 10, items: vec![8, 0, 1, 2, 3, 4] });
-        assert_eq!(shelves.len(), 3, "Le tue app, Giochi and Altro: empty categories are left out");
-        a.apply(Intent::Move(1));
-        assert_eq!(a.selected, Some(8), "the arrows follow the cards on screen");
-
-        a.apply(Intent::SetCategory(Some(Category::Games)));
-        assert_eq!(a.visible_cached().len(), 10, "See all: the whole category");
+        assert_eq!(*a.visible_cached(), [3, 2, 1, 4, 0], "unknown counts keep the alphabetical order");
         assert!(a.vis_cache.as_ref().unwrap().shelves.is_empty());
+        a.apply(Intent::Move(1));
+        assert_eq!(a.selected, Some(3), "the arrows follow the cards on screen");
+        a.apply(Intent::SetCategory(Some(Category::Games)));
+        assert_eq!(*a.visible_cached(), [3, 2, 1, 4, 0], "a category keeps the same order");
         a.apply(Intent::SetCategory(Some(Category::Music)));
         assert!(a.visible_cached().is_empty());
-        a.apply(Intent::Section(Section::Browse));
-        assert_eq!(a.cat, None, "the bar goes back to all categories");
-        a.apply(Intent::Search("g1".into()));
-        a.visible_cached();
-        assert!(a.vis_cache.as_ref().unwrap().shelves.is_empty(), "a search is one flat grid");
+        // a search ranks by the match first, popularity second
+        a.apply(Intent::SetCategory(None));
+        a.apply(Intent::Search("game".into()));
+        assert_eq!(*a.visible_cached(), [3, 2, 1, 4, 0]);
+        a.apply(Intent::Search("eee".into()));
+        assert_eq!(*a.visible_cached(), [4]);
     }
 
     #[test]

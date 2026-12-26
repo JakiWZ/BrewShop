@@ -24,7 +24,8 @@ pub struct Pkg {
     pub risky_deps: Vec<String>, // unsafe formulae this one needs, directly or not
     pub unverified: bool,        // cask without checksum: said in its details, but not unsafe by itself
     pub category: Category,
-    pub hay: String, // lowercased name+title+desc, built once so searching doesn't allocate per keystroke
+    pub installs: u32, // installations in the last 30 days (Homebrew's analytics); 0 = unknown
+    pub hay: String,   // lowercased name+title+desc, built once so searching doesn't allocate per keystroke
 }
 
 /// What makes a package unsafe: shown before the download, which then needs the administrator password.
@@ -126,6 +127,7 @@ pub fn parse_formulae(json: &[u8]) -> serde_json::Result<Vec<Pkg>> {
                 risky_deps: vec![],
                 unverified: false,
                 category: Default::default(),
+                installs: 0,
                 risks: risks(f.deprecated.unwrap_or(false), f.deprecation_reason, url, f.tap),
                 cask: false,
                 name: f.name,
@@ -153,6 +155,7 @@ pub fn parse_casks(json: &[u8]) -> serde_json::Result<Vec<Pkg>> {
                 risky_deps: vec![],
                 unverified: c.sha256.as_deref() == Some("no_check"),
                 category: Default::default(),
+                installs: 0,
                 risks: risks(c.deprecated.unwrap_or(false), c.deprecation_reason, c.url.as_deref(), c.tap),
                 cask: true,
                 name: c.token,
@@ -251,6 +254,47 @@ pub fn status_label(s: &CatalogStatus) -> (String, Level, Option<String>) {
             Level::Error,
             Some(crate::tf!("Aggiornamento fallito: {error}", "Refresh failed: {error}")),
         ),
+    }
+}
+
+/// (cache file, URL, is_cask): how often each package was installed. Optional: without it the lists stay alphabetical.
+const POPULARITY: [(&str, &str, bool); 2] = [
+    ("popularity-formula.json", "https://formulae.brew.sh/api/analytics/install-on-request/30d.json", false),
+    ("popularity-cask.json", "https://formulae.brew.sh/api/analytics/cask-install/30d.json", true),
+];
+
+/// Name to install count. Anything unexpected is skipped; the counts come as text with thousands separators.
+fn parse_popularity(bytes: &[u8], cask: bool) -> HashMap<String, u32> {
+    let v: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
+    let key = if cask { "cask" } else { "formula" };
+    v["items"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|i| Some((i[key].as_str()?.to_string(), i["count"].as_str()?.replace(',', "").parse().ok()?)))
+        .collect()
+}
+
+/// Fill `installs`, downloading when a `source` is given and falling back to the last good copy on disk.
+pub fn add_popularity(pkgs: &mut [Pkg], dir: &Path, source: Option<&dyn CatalogSource>) {
+    for (file, url, cask) in POPULARITY {
+        let path = dir.join(file);
+        let downloaded = source.and_then(|s| s.fetch(url).ok()).and_then(|bytes| {
+            let counts = parse_popularity(&bytes, cask);
+            if counts.is_empty() {
+                return None;
+            }
+            // a failed write only costs the offline copy
+            let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+            if std::fs::write(&tmp, &bytes).and_then(|_| std::fs::rename(&tmp, &path)).is_err() {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            Some(counts)
+        });
+        let counts = downloaded.unwrap_or_else(|| std::fs::read(&path).map_or_else(|_| Default::default(), |b| parse_popularity(&b, cask)));
+        for p in pkgs.iter_mut().filter(|p| p.cask == cask) {
+            p.installs = counts.get(&p.name).copied().unwrap_or(0);
+        }
     }
 }
 
@@ -453,6 +497,31 @@ pub fn load_catalog(dir: &Path, source: &dyn CatalogSource, force: bool, have_da
 mod tests {
     use super::*;
     use std::sync::Arc;
+
+    #[test]
+    fn popularity_is_downloaded_kept_and_survives_bad_answers() {
+        struct Stats(Result<&'static str, ()>);
+        impl CatalogSource for Stats {
+            fn fetch(&self, url: &str) -> Result<Vec<u8>, String> {
+                let body = self.0.map_err(|_| "offline".to_string())?;
+                Ok(if url.contains("cask-install") { body.replace("KEY", "cask") } else { body.replace("KEY", "formula") }.into_bytes())
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("brewshop-pop-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut pkgs = vec![Pkg { name: "a".into(), cask: true, ..Default::default() }, Pkg { name: "a".into(), ..Default::default() }];
+        add_popularity(&mut pkgs, &dir, None);
+        assert_eq!([pkgs[0].installs, pkgs[1].installs], [0, 0], "nothing cached yet");
+        let good = Stats(Ok(r#"{"items":[{"KEY":"a","count":"513,959"},{"KEY":"b","count":"x"},{"count":"3"}]}"#));
+        add_popularity(&mut pkgs, &dir, Some(&good));
+        assert_eq!([pkgs[0].installs, pkgs[1].installs], [513_959, 513_959]);
+        for bad in [Stats(Err(())), Stats(Ok("<html>")), Stats(Ok(r#"{"items":[]}"#))] {
+            pkgs[0].installs = 0;
+            add_popularity(&mut pkgs, &dir, Some(&bad));
+            assert_eq!(pkgs[0].installs, 513_959, "the last good copy stays");
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn unsafe_packages_say_why() {

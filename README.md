@@ -23,7 +23,7 @@ Free and open source (MIT). Written in Rust with [egui](https://github.com/emilk
 
 ## Features
 
-- **Discover** apps as cards grouped by category (guessed from their descriptions), with updates and packages to check on top. Every formula and cask of the official Homebrew API is there. Search covers name, display title and description, and ranks exact and prefix matches first.
+- **Discover** apps as cards, ordered by Homebrew's install counts of the last 30 days, with a filter per category (guessed from their descriptions) and updates and packages to check on top. Every formula and cask of the official Homebrew API is there. Search covers name, display title and description, and ranks exact and prefix matches first.
 - **Install, update, reinstall, uninstall**, uninstall with `--zap` (also moves app data to the Trash; needs a second confirmation), pin and unpin formulae.
 - **Updates your way**: one package, a ticked selection, or everything. A version can be ignored until a newer one is out. Apps that update themselves are listed only on request and upgraded only after a confirmation.
 - **Cancel** a running operation; closing the window during one asks first.
