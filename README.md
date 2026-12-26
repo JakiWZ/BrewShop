@@ -104,7 +104,7 @@ A short tour; [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the details.
 
 ## Privacy and security
 
-- BrewShop talks to `formulae.brew.sh` (catalog), to whatever Homebrew itself downloads, and, if *Show app icons* is on, to a Google favicon service that sees the hostnames of the packages you scroll past. Turn the icons off in the settings to avoid that.
+- BrewShop talks to `formulae.brew.sh` (catalog and public install counts), to whatever Homebrew itself downloads, and, if *Show app icons* is on, to a Google favicon service that sees the hostnames of the packages you scroll past. Turn the icons off in the settings to avoid that.
 - No telemetry, no account, no analytics.
 - Administrator rights are requested by Homebrew (some casks), for system services, and before downloading an unsafe or third-party package (deprecated, over http, from a third-party tap, or needing such a dependency) or restoring a Brewfile, always through the macOS password dialog.
 

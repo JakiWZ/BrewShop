@@ -34,7 +34,7 @@ It also deletes Homebrew's interrupted downloads (`*.incomplete` in `~/Library/C
 
 ### Network
 
-- `formulae.brew.sh`: the catalog, over HTTPS, and a TCP reachability probe every 10 seconds while the window is in front.
+- `formulae.brew.sh`: the catalog and the public install counts, over HTTPS, and a TCP reachability probe every 10 seconds while the window is in front.
 - Whatever Homebrew itself contacts to download packages.
 - `t3.gstatic.com` (a Google favicon service), only if *Show app icons* is on: it receives the hostname of each package's homepage as you scroll. Turn the setting off to make no such request.
 - Nothing else. No telemetry, no analytics, no update check for BrewShop itself.

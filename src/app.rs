@@ -235,6 +235,10 @@ pub(crate) enum Intent {
     SetCategory(Option<Category>),
     /// Upgrade one listed package without opening it.
     Upgrade(usize),
+    /// Install one listed package without opening it.
+    Install(usize),
+    /// Launch an installed app.
+    Open(usize),
     /// A visible package's icon is not loaded yet.
     WantIcon(String),
     SetShowDesc(bool),
@@ -294,6 +298,7 @@ pub(crate) struct App {
     pub(crate) outdated_ver: std::collections::HashMap<Key, (String, String)>,
     pub(crate) greedy: HashSet<Key>, // outdated apps that update themselves: upgraded by "Aggiorna tutto" only after a confirmation
     pub(crate) missing: HashSet<Key>, // casks whose app was deleted or moved by hand: listed, but they can't be upgraded
+    pub(crate) apps: std::collections::HashMap<String, std::path::PathBuf>, // where each installed app is opened from
     pub(crate) confirm_upgrade: bool,
     summary_pending: bool, // after an upgrade, say what is still outdated once the fresh state arrives
     pub(crate) installed_ver: std::collections::HashMap<Key, String>,
@@ -411,6 +416,7 @@ impl App {
             outdated_ver: Default::default(),
             greedy: Default::default(),
             missing: Default::default(),
+            apps: Default::default(),
             confirm_upgrade: false,
             summary_pending: false,
             installed_ver: Default::default(),
@@ -738,6 +744,7 @@ impl App {
                 self.outdated_ver = st.outdated_ver;
                 self.greedy = st.greedy;
                 self.missing = st.missing;
+                self.apps = st.apps;
                 if self.greedy.is_empty() {
                     self.confirm_upgrade = false;
                 }
@@ -1023,6 +1030,7 @@ impl App {
             intent,
             Intent::Action(_)
                 | Intent::Upgrade(_)
+                | Intent::Install(_)
                 | Intent::ServiceAction(..)
                 | Intent::UpgradeAll
                 | Intent::UpgradeSelected
@@ -1041,6 +1049,7 @@ impl App {
             intent,
             Intent::Action("install" | "upgrade" | "reinstall")
                 | Intent::Upgrade(_)
+                | Intent::Install(_)
                 | Intent::UpgradeAll
                 | Intent::UpgradeSelected
                 | Intent::ConfirmUpgradeAll
@@ -1274,6 +1283,20 @@ impl App {
                 match action_args("upgrade", p.cask, p.name) {
                     Ok(args) => self.run(args),
                     Err(e) => self.log_line(e),
+                }
+            }
+            Intent::Install(i) => {
+                // Homebrew refuses a disabled package: no card offers it, and this keeps it so
+                let Some(p) = self.catalog.get(i).filter(|p| !p.disabled).cloned() else { return };
+                match action_args("install", p.cask, p.name) {
+                    Ok(args) => self.run(args),
+                    Err(e) => self.log_line(e),
+                }
+            }
+            Intent::Open(i) => {
+                let Some(path) = self.catalog.get(i).filter(|p| p.cask).and_then(|p| self.apps.get(&p.name)) else { return };
+                if let Err(e) = std::process::Command::new("/usr/bin/open").arg(path).spawn() {
+                    self.log_line(crate::tf!("Impossibile aprire l'app: {e}", "Could not open the app: {e}"));
                 }
             }
             Intent::WantIcon(d) => {
@@ -1628,6 +1651,23 @@ mod tests {
         a.apply(Intent::Action("uninstall"));
         settle(&mut a);
         assert_eq!(brew_calls(&fake), [["services", "stop", "wget"]]);
+    }
+
+    #[test]
+    fn a_card_installs_its_package_but_never_a_disabled_or_unknown_one() {
+        let fake = Arc::new(FakeRunner::new(vec![], vec![]));
+        let mut a = app_with(&fake);
+        a.catalog[1].disabled = true;
+        a.apply(Intent::Install(1));
+        a.apply(Intent::Install(99));
+        a.busy = true;
+        a.apply(Intent::Install(2));
+        a.busy = false;
+        settle(&mut a);
+        assert!(brew_calls(&fake).is_empty(), "{:?}", brew_calls(&fake));
+        a.apply(Intent::Install(2));
+        settle(&mut a);
+        assert_eq!(brew_calls(&fake), [["install", "--cask", "firefox"]]);
     }
 
     #[test]

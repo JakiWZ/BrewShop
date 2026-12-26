@@ -401,6 +401,7 @@ pub struct State {
     pub info: Vec<crate::catalog::Pkg>,               // details of what is installed, from brew itself (covers third-party taps)
     pub taps: Vec<String>,
     pub missing: HashSet<Key>,                 // casks whose app is no longer where brew put it (see `missing_apps`)
+    pub apps: HashMap<String, PathBuf>,        // where each installed app can be opened from (see `app_paths`)
     pub leaves: HashSet<String>,               // formulae installed on request, not as dependencies
     pub pinned: HashSet<String>,               // formulae excluded from upgrades
     pub services: Vec<(String, String, bool)>, // (name, status, runs as root)
@@ -485,19 +486,36 @@ fn missing_apps(json: &[u8], dirs: &[PathBuf], caskrooms: &[&Path]) -> HashSet<K
     let mut out = HashSet::new();
     for c in v["casks"].as_array().into_iter().flatten() {
         let token = c["token"].as_str();
-        // the token becomes a path: only a plain name
-        let room = token.filter(|t| validate_pkg(t).is_ok() && !t.contains('/'));
-        // `brew info` describes the newest cask, whose app may have been renamed since install (etcher:
-        // balenaEtcher.app -> Etcher.app); brew uninstalls with the receipt's list, so trust that first
-        let receipt = room.and_then(|t| caskrooms.iter().find_map(|r| cask_receipt_apps(&r.join(t))));
-        let apps = receipt.unwrap_or_else(|| app_names(&c["artifacts"]));
-        let own = room.and_then(|t| caskrooms.iter().find_map(|r| cask_appdir(&r.join(t))));
+        let (apps, own) = cask_apps(c, caskrooms);
         let gone = !apps.is_empty() && apps.iter().all(|a| dirs.iter().chain(&own).all(|d| !d.join(a).exists()));
         if let (true, Some(t)) = (gone, token) {
             out.insert((true, t.to_string()));
         }
     }
     out
+}
+
+/// The app names of an installed cask and the app folder of its own, if it has one.
+fn cask_apps(c: &serde_json::Value, caskrooms: &[&Path]) -> (Vec<String>, Option<PathBuf>) {
+    // the token becomes a path: only a plain name
+    let room = c["token"].as_str().filter(|t| validate_pkg(t).is_ok() && !t.contains('/'));
+    // `brew info` describes the newest cask, whose app may have been renamed since install (etcher:
+    // balenaEtcher.app -> Etcher.app); brew uninstalls with the receipt's list, so trust that first
+    let receipt = room.and_then(|t| caskrooms.iter().find_map(|r| cask_receipt_apps(&r.join(t))));
+    let apps = receipt.unwrap_or_else(|| app_names(&c["artifacts"]));
+    let own = room.and_then(|t| caskrooms.iter().find_map(|r| cask_appdir(&r.join(t))));
+    (apps, own)
+}
+
+/// Where to open each installed app from: the first of its apps that is really on disk.
+fn app_paths(json: &[u8], dirs: &[PathBuf], caskrooms: &[&Path]) -> HashMap<String, PathBuf> {
+    let v: serde_json::Value = serde_json::from_slice(json).unwrap_or_default();
+    let found = v["casks"].as_array().into_iter().flatten().filter_map(|c| {
+        let (apps, own) = cask_apps(c, caskrooms);
+        let path = apps.iter().flat_map(|a| own.iter().chain(dirs).map(move |d| d.join(a))).find(|p| p.exists())?;
+        Some((c["token"].as_str()?.to_string(), path))
+    });
+    found.collect()
 }
 
 /// The apps of the installed version, from `.metadata/INSTALL_RECEIPT.json`. `None` when the file is missing,
@@ -565,7 +583,9 @@ pub fn load_state(runner: &dyn BrewRunner) -> Result<State, String> {
         // best-effort: apps deleted (or moved) by hand can't be upgraded; they stay listed, flagged, so nothing hides
         let dirs = [PathBuf::from("/Applications"), home().join("Applications")];
         let info = info.join().ok().flatten().unwrap_or_default();
-        st.missing = missing_apps(&info, &dirs, &[Path::new("/opt/homebrew/Caskroom"), Path::new("/usr/local/Caskroom")]);
+        let caskrooms = [Path::new("/opt/homebrew/Caskroom"), Path::new("/usr/local/Caskroom")];
+        st.missing = missing_apps(&info, &dirs, &caskrooms);
+        st.apps = app_paths(&info, &dirs, &caskrooms);
         st.info = crate::catalog::parse_info(&info);
         st.taps = taps.join().ok().flatten().unwrap_or_default();
         match leaves.join().ok().flatten() {
@@ -1366,6 +1386,17 @@ pub(crate) mod tests {
     }
 
     /// `brew info` gives the newest cask; the installed version's app names are in its install receipt.
+    #[test]
+    fn an_app_is_opened_from_where_it_really_is() {
+        let d = tmp("paths");
+        std::fs::create_dir_all(d.join("Applications/Here.app")).unwrap();
+        let json = br#"{"casks":[{"token":"here","artifacts":[{"app":["Gone.app"]},{"app":["Here.app"]}]},
+            {"token":"gone","artifacts":[{"app":["Gone.app"]}]},{"token":"cli","artifacts":[{"binary":["x"]}]},{"token":"../x","artifacts":[]}]}"#;
+        let got = app_paths(json, &[d.join("Applications")], &[]);
+        assert_eq!(got, [("here".to_string(), d.join("Applications/Here.app"))].into());
+        assert!(app_paths(b"garbage", &[], &[]).is_empty());
+    }
+
     #[test]
     fn an_app_renamed_by_a_newer_cask_is_not_missing() {
         let d = tmp("receipt");

@@ -318,7 +318,7 @@ fn row_h(app: &App) -> f32 {
 }
 
 fn card_h(app: &App) -> f32 {
-    if app.compact { 88.0 } else { 108.0 }
+    if app.compact { 96.0 } else { 120.0 }
 }
 
 /// Cards side by side: at most three, so that the six of a home shelf always fill whole rows.
@@ -472,11 +472,12 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     if !pkg.cask {
         x = tag(painter, t("Strumento", "Tool"), p.weak, x, y);
     }
+    let right = card_action(ui, app, i, rect, out);
     if app.section() == Section::Installed {
         // long versions (e.g. "4.29.0,<sha>") are elided; the detail page shows them whole
         let shown = app.installed_ver.get(&key).unwrap_or(&pkg.version);
-        let g = elided(painter, shown, FontId::proportional(theme::T_SECONDARY), p.weak, (rect.right() - x - theme::S3).min(120.0));
-        painter.galley(pos2(rect.right() - theme::S3 - g.size().x, y - g.size().y / 2.0), g.clone(), p.weak);
+        let g = elided(painter, shown, FontId::proportional(theme::T_SECONDARY), p.weak, (right - x - theme::S3).min(120.0));
+        painter.galley(pos2(right - theme::S3 - g.size().x, y - g.size().y / 2.0), g.clone(), p.weak);
     }
     widgets::focus_ring(ui, &r, rect, p);
     let state = if outdated {
@@ -492,6 +493,35 @@ fn card(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, p: &Palette, o
     if r.on_hover_cursor(CursorIcon::PointingHand).clicked() {
         out.push(Intent::Select(i));
     }
+}
+
+/// The one thing to do with a package, bottom right of its card: install it, or open it.
+/// Returns the left edge of the button (`rect.right()` when there is none).
+fn card_action(ui: &mut egui::Ui, app: &App, i: usize, rect: egui::Rect, out: &mut Vec<Intent>) -> f32 {
+    let pkg = &app.catalog[i];
+    let name = shown_name(pkg);
+    let (label, about, kind, intent) = if !app.installed.contains(&App::key(pkg)) {
+        if pkg.disabled {
+            return rect.right();
+        }
+        (t("Installa", "Install"), crate::tf!("Installa {name}", "Install {name}"), Btn::Primary, Intent::Install(i))
+    } else if pkg.cask && app.apps.contains_key(&pkg.name) {
+        (t("Apri", "Open"), crate::tf!("Apri {name}", "Open {name}"), Btn::Secondary, Intent::Open(i))
+    } else {
+        return rect.right();
+    };
+    // opening needs neither the network nor a free Homebrew
+    let ready = matches!(intent, Intent::Open(_)) || (!app.busy && !app.offline());
+    let at = rect.shrink(theme::S2);
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(at).layout(egui::Layout::right_to_left(egui::Align::BOTTOM)));
+    child.add_enabled_ui(ready, |ui| {
+        let r = widgets::button(ui, label, kind);
+        r.widget_info(|| WidgetInfo::labeled(WidgetType::Button, ready, &about));
+        if r.on_disabled_hover_text(super::offline_tip()).clicked() {
+            out.push(intent);
+        }
+    });
+    child.min_rect().left()
 }
 
 /// One virtualised row of Aggiornamenti: tick box, avatar, name, description, versions and buttons.

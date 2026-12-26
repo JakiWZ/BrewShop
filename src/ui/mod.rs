@@ -905,6 +905,21 @@ mod tests {
     }
 
     #[test]
+    fn a_card_offers_install_or_open_and_nothing_else() {
+        let mut a = app();
+        let mut gone = pkg("gone", true);
+        gone.disabled = true;
+        a.catalog = vec![pkg("fresh", true), pkg("mine", true), pkg("tool", false), gone];
+        a.installed = [(true, "mine".to_string()), (false, "tool".to_string())].into();
+        a.apps = [("mine".to_string(), "/Applications/Mine.app".into())].into();
+        let actions = |a: &mut App| {
+            let found = nodes(a).into_iter().map(|x| x.1);
+            found.filter(|l| l.starts_with("Installa ") || l.starts_with("Apri ")).collect::<Vec<_>>()
+        };
+        assert_eq!(actions(&mut a), ["Installa fresh", "Apri mine"]);
+    }
+
+    #[test]
     fn rows_of_cards_are_one_gap_apart() {
         let mut a = populated();
         a.catalog = (0..9).map(|i| pkg(&format!("card{i}"), true)).collect();
@@ -936,7 +951,7 @@ mod tests {
             };
             // three columns: card3 is right under card0
             let step = y("card3") - y("card0");
-            assert!((step - (108.0 + theme::S3)).abs() < 1.0, "row step {step} (flat: {flat})");
+            assert!((step - (120.0 + theme::S3)).abs() < 1.0, "row step {step} (flat: {flat})");
         }
     }
 
